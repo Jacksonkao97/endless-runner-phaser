@@ -50,6 +50,7 @@ export type StageDef = {
   farBg: string;
   midBg: string;
   floor: string;
+  bgm: string;
   tintColor: number;
   mistColor: number;
   mistAlpha: number;
@@ -70,6 +71,7 @@ export const STAGES: readonly StageDef[] = [
     farBg: "bg_stage1_far",
     midBg: "bg_stage1_mid",
     floor: "floor_stage1",
+    bgm: "bgm_stage1",
     tintColor: 0xffffff,
     mistColor: 0xdcf5ff,
     mistAlpha: 0.16,
@@ -171,6 +173,7 @@ export const STAGES: readonly StageDef[] = [
     farBg: "bg_stage2_far",
     midBg: "bg_stage2_mid",
     floor: "floor_stage2",
+    bgm: "bgm_stage2",
     tintColor: 0xd9f2ee,
     mistColor: 0x388c82,
     mistAlpha: 0.22,
@@ -272,6 +275,7 @@ export const STAGES: readonly StageDef[] = [
     farBg: "bg_stage3_far",
     midBg: "bg_stage3_mid",
     floor: "floor_stage3",
+    bgm: "bgm_stage3",
     tintColor: 0xffd7c2,
     mistColor: 0xbe5023,
     mistAlpha: 0.22,
@@ -373,6 +377,7 @@ export const STAGES: readonly StageDef[] = [
     farBg: "bg_stage4_far",
     midBg: "bg_stage4_mid",
     floor: "floor_stage4",
+    bgm: "bgm_stage4",
     tintColor: 0xe3d1ff,
     mistColor: 0x582a87,
     mistAlpha: 0.24,

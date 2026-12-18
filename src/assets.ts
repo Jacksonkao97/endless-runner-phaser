@@ -195,5 +195,11 @@ export const spritesheets: AssetSpriteSheet[] = [
 ];
 
 export const audio: AssetAudio[] = [
-  { key: "bgm", path: "assets/audio/bgm_1.mp3" },
+  { key: "bgm_stage1", path: "assets/audio/bgm_stage1.mp3" },
+];
+
+export const lazyAudio: AssetAudio[] = [
+  { key: "bgm_stage2", path: "assets/audio/bgm_stage2.mp3" },
+  { key: "bgm_stage3", path: "assets/audio/bgm_stage3.mp3" },
+  { key: "bgm_stage4", path: "assets/audio/bgm_stage4.mp3" },
 ];

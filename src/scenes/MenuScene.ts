@@ -1,11 +1,10 @@
-import type { GameObjects, Sound } from "phaser";
+import type { GameObjects } from "phaser";
+import { playBgm, preloadStageBgmsInBackground } from "../audio/bgmManager";
 import { t } from "../i18n";
 import Settings from "../settings";
 import { BaseScene } from "./BaseScene";
 
 export default class MenuScene extends BaseScene {
-  public bgm!: Sound.WebAudioSound;
-
   private keyboardActive = true;
   private farBg?: GameObjects.TileSprite;
   private midBg?: GameObjects.TileSprite;
@@ -26,20 +25,8 @@ export default class MenuScene extends BaseScene {
       { label: t("menu.exit"), scene: null },
     ];
 
-    const settings = Settings.load();
-    const existing = this.sound.get("bgm") as Sound.WebAudioSound;
-    const bgm =
-      existing ??
-      (this.sound.add("bgm", {
-        loop: true,
-        volume: settings.bgmVolume,
-      }) as Sound.WebAudioSound);
-
-    if (!bgm.isPlaying) {
-      bgm.play();
-    }
-
-    this.bgm = bgm;
+    playBgm(this, "bgm_stage1", 700);
+    preloadStageBgmsInBackground(this);
 
     const { width, height } = this.scale;
     const centerX = width / 2;

@@ -191,11 +191,11 @@ Original 16-bit/32-bit Isekai Pixel Art generated with Nano Banana 3 (custom her
 Original 16-bit retro SFX synthesized in-browser via the Web Audio API (`src/audio/synthSfx.ts`).
 
 **Music**
-LunaLucid — Creative Commons Collection 2015 ([lunalucid.itch.io](https://lunalucid.itch.io)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+Original 4-stage isekai soundtrack (*Emerald Odyssey*, *Twilight Sprint*, *Dragon Ridge*, *Crimson Moon Citadel*) generated with Google Lyria 4 via Flow Music.
 
 **Built With**
 Phaser 4 · TypeScript · Vite · Firebase
 
 ## 📄 License
 
-The source code is MIT — see [LICENSE](LICENSE). Third-party music keeps its creator's license (see [Credits](#-credits)).
+The source code is MIT — see [LICENSE](LICENSE). All game art, music, and sound effects are original assets created for this project (see [Credits](#-credits)).
