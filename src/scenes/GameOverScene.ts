@@ -18,11 +18,17 @@ export default class GameOverScene extends BaseScene {
     this.keyboardActive = true;
     this.playerName = "";
 
-    // ── Score & duration from GameScene ─────────────────────────────────────
-    const { score = 0, duration = 0 } = this.scene.settings.data as {
+    // ── Score, duration, hero & stage from GameScene ──────────────────────────
+    const data = (this.scene.settings.data ?? {}) as {
       score?: number;
       duration?: number;
+      hero?: string;
+      stage?: string;
     };
+    const score = data.score ?? 0;
+    const duration = data.duration ?? 0;
+    const heroId = data.hero ?? Settings.load().selectedHero;
+    const stageLabel = data.stage;
 
     // ── Best score (localStorage) ─────────────────────────────────────────────
     const bestKey = "endless_runner_best";
@@ -33,22 +39,34 @@ export default class GameOverScene extends BaseScene {
 
     // ── Background dim ────────────────────────────────────────────────────────
     this.add
-      .rectangle(centerX, centerY, width, height, 0x000000, 0.6)
+      .rectangle(centerX, centerY, width, height, 0x000000, 0.72)
       .setDepth(0);
 
     // ── GAME OVER title ───────────────────────────────────────────────────────
     this.add
-      .text(centerX, centerY - 180, t("gameover.title"), {
-        fontSize: "56px",
+      .text(centerX, centerY - 190, t("gameover.title"), {
+        fontSize: "52px",
         color: "#ffffff",
         fontFamily: "Black Ops One",
       })
       .setOrigin(0.5)
       .setDepth(1);
 
+    if (stageLabel) {
+      this.add
+        .text(centerX, centerY - 142, `${t("gameover.stageReached")} · ${stageLabel}`, {
+          fontSize: "13px",
+          color: "#94a3b8",
+          fontFamily: "Black Ops One",
+          letterSpacing: 1,
+        })
+        .setOrigin(0.5)
+        .setDepth(1);
+    }
+
     // ── Score block ───────────────────────────────────────────────────────────
     this.add
-      .text(centerX, centerY - 90, t("gameover.score"), {
+      .text(centerX, centerY - 102, t("gameover.score"), {
         fontSize: "14px",
         color: "#888888",
         fontFamily: "Black Ops One",
@@ -58,8 +76,8 @@ export default class GameOverScene extends BaseScene {
       .setDepth(1);
 
     this.add
-      .text(centerX, centerY - 55, String(score), {
-        fontSize: "52px",
+      .text(centerX, centerY - 66, String(score), {
+        fontSize: "50px",
         color: "#f26500",
         fontFamily: "Black Ops One",
       })
@@ -69,7 +87,7 @@ export default class GameOverScene extends BaseScene {
     // ── New best badge ────────────────────────────────────────────────────────
     if (isNewBest) {
       const badge = this.add
-        .text(centerX, centerY + 10, t("gameover.newBest"), {
+        .text(centerX, centerY - 4, t("gameover.newBest"), {
           fontSize: "18px",
           color: "#DFE8A6",
           fontFamily: "Black Ops One",
@@ -81,7 +99,7 @@ export default class GameOverScene extends BaseScene {
       this.tweens.add({
         targets: badge,
         alpha: 1,
-        y: centerY,
+        y: centerY - 14,
         duration: 500,
         ease: "Back.easeOut",
         delay: 200,
@@ -101,7 +119,7 @@ export default class GameOverScene extends BaseScene {
 
     // ── Best score line ───────────────────────────────────────────────────────
     this.add
-      .text(centerX, centerY + 40, `${t("gameover.best")}  ${best}`, {
+      .text(centerX, centerY + 30, `${t("gameover.best")}  ${best}`, {
         fontSize: "14px",
         color: "#666666",
         fontFamily: "Black Ops One",
@@ -111,13 +129,13 @@ export default class GameOverScene extends BaseScene {
       .setDepth(1);
 
     // ── Divider ───────────────────────────────────────────────────────────────
-    this.add.rectangle(centerX, centerY + 75, 260, 1, 0x333333).setDepth(1);
+    this.add.rectangle(centerX, centerY + 60, 260, 1, 0x333333).setDepth(1);
 
     // ── Row layout ───────────────────────────────────────────────────────────
-    const ROW1_Y = centerY + 118;
-    const ROW2_Y = centerY + 168;
-    const ROW3_Y = centerY + 214;
-    const HINT_Y = centerY + 255;
+    const ROW1_Y = centerY + 100;
+    const ROW2_Y = centerY + 150;
+    const ROW3_Y = centerY + 194;
+    const HINT_Y = centerY + 240;
 
     // ── Nav state (rebuilt after submit) ────────────────────────────────────
     let navItems: Phaser.GameObjects.Text[] = [];
@@ -129,8 +147,6 @@ export default class GameOverScene extends BaseScene {
       );
     };
 
-    // Generic button builder — highlight lookup is dynamic via navItems.indexOf,
-    // so it stays correct even after row 1 is rebuilt post-submit.
     const buildButton = (
       x: number,
       y: number,
@@ -139,7 +155,7 @@ export default class GameOverScene extends BaseScene {
     ) => {
       const btn = this.add
         .text(x, y, label, {
-          fontSize: "20px",
+          fontSize: "19px",
           color: "#aaaaaa",
           fontFamily: "Black Ops One",
         })
@@ -194,7 +210,7 @@ export default class GameOverScene extends BaseScene {
         handleSubmit(),
       );
 
-      navItems = [nameText, submitBtn, playAgainBtn, menuBtn];
+      navItems = [nameText, submitBtn, playAgainBtn, changeHeroBtn, menuBtn];
       selectedIndex = 0;
       highlightNav();
     };
@@ -215,16 +231,22 @@ export default class GameOverScene extends BaseScene {
         t("gameover.viewLeaderboard"),
         () => this.scene.start("Leaderboard"),
       );
-      navItems = [viewLeaderboardBtn, playAgainBtn, menuBtn];
+      navItems = [viewLeaderboardBtn, playAgainBtn, changeHeroBtn, menuBtn];
       selectedIndex = 0;
       highlightNav();
     };
 
     // ── Row 2 & 3: always-present buttons ───────────────────────────────────
     const playAgainBtn = buildButton(centerX, ROW2_Y, t("gameover.retry"), () =>
-      this.scene.start("Game"),
+      this.scene.start("Game", { hero: heroId }),
     );
-    const menuBtn = buildButton(centerX, ROW3_Y, t("gameover.menu"), () =>
+    const changeHeroBtn = buildButton(
+      centerX - 105,
+      ROW3_Y,
+      t("gameover.changeHero"),
+      () => this.scene.start("HeroSelect"),
+    );
+    const menuBtn = buildButton(centerX + 105, ROW3_Y, t("gameover.menu"), () =>
       this.scene.start("Menu"),
     );
 
@@ -246,7 +268,7 @@ export default class GameOverScene extends BaseScene {
     };
 
     const setRowsVisible = (visible: boolean) => {
-      [playAgainBtn, menuBtn].forEach((btn) => {
+      [playAgainBtn, changeHeroBtn, menuBtn].forEach((btn) => {
         btn.setVisible(visible);
         if (visible) btn.setInteractive({ useHandCursor: true });
         else btn.disableInteractive();
@@ -312,8 +334,6 @@ export default class GameOverScene extends BaseScene {
     };
 
     // ── Keyboard nav ──────────────────────────────────────────────────────────
-    // Ignore keys briefly so a jump pressed just before dying doesn't
-    // immediately trigger the focused button (the name prompt).
     let inputReady = false;
     this.time.delayedCall(500, () => (inputReady = true));
 
@@ -324,6 +344,9 @@ export default class GameOverScene extends BaseScene {
         case "ArrowUp":
         case "w":
         case "W":
+        case "ArrowLeft":
+        case "a":
+        case "A":
           selectedIndex =
             (selectedIndex - 1 + navItems.length) % navItems.length;
           highlightNav();
@@ -332,6 +355,9 @@ export default class GameOverScene extends BaseScene {
         case "ArrowDown":
         case "s":
         case "S":
+        case "ArrowRight":
+        case "d":
+        case "D":
           selectedIndex = (selectedIndex + 1) % navItems.length;
           highlightNav();
           break;
@@ -343,7 +369,7 @@ export default class GameOverScene extends BaseScene {
 
         case "r":
         case "R":
-          this.scene.start("Game");
+          this.scene.start("Game", { hero: heroId });
           break;
 
         case "Escape":
@@ -362,7 +388,7 @@ export default class GameOverScene extends BaseScene {
     this.add
       .text(centerX, HINT_Y, t("gameover.hint"), {
         fontSize: "12px",
-        color: "#444444",
+        color: "#64748b",
         fontFamily: "Black Ops One",
         letterSpacing: 2,
       })

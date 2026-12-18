@@ -1,8 +1,11 @@
+import type { HeroId } from "./data/heroes";
+
 export interface GameSettings {
   bgmVolume: number;
   sfxVolume: number;
   language: "en" | "zh";
   contrast: number; // 0–1; drives the darkening overlay in BaseScene
+  selectedHero: HeroId;
 }
 
 const DEFAULTS: GameSettings = {
@@ -10,6 +13,7 @@ const DEFAULTS: GameSettings = {
   sfxVolume: 0.3,
   language: "en",
   contrast: 0.5,
+  selectedHero: "male",
 };
 
 const KEY = "endless-runner-settings";
