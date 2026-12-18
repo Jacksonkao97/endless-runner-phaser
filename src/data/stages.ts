@@ -21,6 +21,20 @@ export type StageObstacleConfig = {
   hitboxW: number;
   hitboxH: number;
   displaySize: number;
+  groundOffsetY: number;
+  shadowW: number;
+  shadowH: number;
+  shadowAlpha: number;
+};
+
+export type StagePropConfig = {
+  texture: string;
+  displaySize: number;
+  groundOffsetY: number;
+  shadowW: number;
+  shadowH: number;
+  shadowAlpha: number;
+  depth?: number;
 };
 
 export type StageDef = {
@@ -39,7 +53,7 @@ export type StageDef = {
   midEnemy: EnemyTierConfig;
   highEnemy: EnemyTierConfig;
   obstacle: StageObstacleConfig;
-  props: readonly string[];
+  props: readonly StagePropConfig[];
 };
 
 export const STAGES: readonly StageDef[] = [
@@ -102,11 +116,41 @@ export const STAGES: readonly StageDef[] = [
     },
     obstacle: {
       texture: "prop_stage1_obstacle",
-      hitboxW: 44,
-      hitboxH: 46,
-      displaySize: 78,
+      hitboxW: 48,
+      hitboxH: 48,
+      displaySize: 92,
+      groundOffsetY: 9,
+      shadowW: 66,
+      shadowH: 11,
+      shadowAlpha: 0.38,
     },
-    props: ["prop_stage1_1", "prop_stage1_2", "prop_stage1_3"],
+    props: [
+      {
+        texture: "prop_stage1_1", // Guild Signpost
+        displaySize: 122,
+        groundOffsetY: 6,
+        shadowW: 38,
+        shadowH: 9,
+        shadowAlpha: 0.28,
+      },
+      {
+        texture: "prop_stage1_2", // Blue Adventurer Tent
+        displaySize: 166,
+        groundOffsetY: 10,
+        shadowW: 124,
+        shadowH: 14,
+        shadowAlpha: 0.3,
+      },
+      {
+        texture: "prop_stage1_3", // Wildflower Grass
+        displaySize: 88,
+        groundOffsetY: 12,
+        shadowW: 64,
+        shadowH: 8,
+        shadowAlpha: 0.14,
+        depth: 1.24,
+      },
+    ],
   },
   {
     id: "stage2",
@@ -167,11 +211,41 @@ export const STAGES: readonly StageDef[] = [
     },
     obstacle: {
       texture: "prop_stage2_obstacle",
-      hitboxW: 46,
-      hitboxH: 46,
-      displaySize: 78,
+      hitboxW: 48,
+      hitboxH: 50,
+      displaySize: 88,
+      groundOffsetY: 10,
+      shadowW: 64,
+      shadowH: 11,
+      shadowAlpha: 0.4,
     },
-    props: ["prop_stage2_1", "prop_stage2_2", "prop_stage2_3"],
+    props: [
+      {
+        texture: "prop_stage2_1", // Spirit Lantern Post
+        displaySize: 136,
+        groundOffsetY: 6,
+        shadowW: 36,
+        shadowH: 9,
+        shadowAlpha: 0.26,
+      },
+      {
+        texture: "prop_stage2_2", // Ancient Rune Monolith
+        displaySize: 140,
+        groundOffsetY: 8,
+        shadowW: 88,
+        shadowH: 13,
+        shadowAlpha: 0.32,
+      },
+      {
+        texture: "prop_stage2_3", // Glow Mushrooms
+        displaySize: 86,
+        groundOffsetY: 10,
+        shadowW: 54,
+        shadowH: 10,
+        shadowAlpha: 0.22,
+        depth: 1.24,
+      },
+    ],
   },
   {
     id: "stage3",
@@ -232,11 +306,40 @@ export const STAGES: readonly StageDef[] = [
     },
     obstacle: {
       texture: "prop_stage3_obstacle",
-      hitboxW: 46,
-      hitboxH: 48,
-      displaySize: 80,
+      hitboxW: 48,
+      hitboxH: 52,
+      displaySize: 90,
+      groundOffsetY: 10,
+      shadowW: 58,
+      shadowH: 11,
+      shadowAlpha: 0.42,
     },
-    props: ["prop_stage3_1", "prop_stage3_2", "prop_stage3_3"],
+    props: [
+      {
+        texture: "prop_stage3_1", // Giant Dragon Ribs
+        displaySize: 158,
+        groundOffsetY: 9,
+        shadowW: 118,
+        shadowH: 14,
+        shadowAlpha: 0.3,
+      },
+      {
+        texture: "prop_stage3_2", // Flame Brazier
+        displaySize: 106,
+        groundOffsetY: 7,
+        shadowW: 42,
+        shadowH: 10,
+        shadowAlpha: 0.32,
+      },
+      {
+        texture: "prop_stage3_3", // Lava Boulder
+        displaySize: 118,
+        groundOffsetY: 9,
+        shadowW: 92,
+        shadowH: 13,
+        shadowAlpha: 0.32,
+      },
+    ],
   },
   {
     id: "stage4",
@@ -297,11 +400,40 @@ export const STAGES: readonly StageDef[] = [
     },
     obstacle: {
       texture: "prop_stage4_obstacle",
-      hitboxW: 44,
-      hitboxH: 52,
-      displaySize: 82,
+      hitboxW: 34,
+      hitboxH: 56,
+      displaySize: 96,
+      groundOffsetY: 9,
+      shadowW: 36,
+      shadowH: 10,
+      shadowAlpha: 0.4,
     },
-    props: ["prop_stage4_1", "prop_stage4_2", "prop_stage4_3"],
+    props: [
+      {
+        texture: "prop_stage4_1", // Demon Citadel Banner
+        displaySize: 144,
+        groundOffsetY: 6,
+        shadowW: 38,
+        shadowH: 9,
+        shadowAlpha: 0.26,
+      },
+      {
+        texture: "prop_stage4_2", // Floating Rune Obelisk
+        displaySize: 136,
+        groundOffsetY: 7,
+        shadowW: 52,
+        shadowH: 11,
+        shadowAlpha: 0.28,
+      },
+      {
+        texture: "prop_stage4_3", // Gothic Street Lamp
+        displaySize: 142,
+        groundOffsetY: 6,
+        shadowW: 30,
+        shadowH: 9,
+        shadowAlpha: 0.26,
+      },
+    ],
   },
 ];
 
