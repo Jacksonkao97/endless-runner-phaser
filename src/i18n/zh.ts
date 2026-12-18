@@ -1,4 +1,15 @@
 export default {
+  // Preload / Splash
+  "preload.crest": "✦ 异世界编年史 ✦",
+  "preload.subtitle": "三位勇者  ·  四大领域  ·  无尽征途",
+  "preload.msg1": "正在开启异世界传送门...",
+  "preload.msg2": "正在召唤三位勇者...",
+  "preload.msg3": "正在锻造魔导圣剑...",
+  "preload.msg4": "即将踏入翡翠王国...",
+  "preload.tip1": "提示：按 [J] 发动近战斩击，按 [K] 释放穿透剑气",
+  "preload.tip2": "提示：击败魔物或拾取魔力水晶可充能 [L] 超载星爆",
+  "preload.tip3": "提示：收集神盾护壁与星辉无敌，挑战更深层的异界关卡",
+
   // Menu
   "menu.title": "无尽奔跑者",
   "menu.play": "开始游戏",

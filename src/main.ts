@@ -16,7 +16,7 @@ function startGame() {
     type: AUTO,
     width: 800,
     height: 600,
-    backgroundColor: "#4d4d4d",
+    backgroundColor: "#090d1a",
     render: {
       powerPreference: "high-performance",
       pixelArt: true,

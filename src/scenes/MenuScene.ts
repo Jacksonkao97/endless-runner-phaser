@@ -60,13 +60,28 @@ export default class MenuScene extends BaseScene {
       .rectangle(centerX, centerY, width, height, 0x0a0e1a, 0.56)
       .setDepth(0);
 
+    this.cameras.main.fadeIn(220, 9, 13, 26);
+
+    this.add
+      .text(centerX, centerY - 152, t("preload.crest"), {
+        fontSize: "13px",
+        color: "#38bdf8",
+        fontFamily: "Black Ops One",
+        letterSpacing: 4,
+        stroke: "#090d16",
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(2);
+
     this.add
       .text(centerX, centerY - 110, t("menu.title"), {
-        fontSize: "42px",
-        color: "#DFE8A6",
+        fontSize: "46px",
+        color: "#fde68a",
         fontFamily: "Black Ops One",
+        letterSpacing: 2,
         stroke: "#090d16",
-        strokeThickness: 6,
+        strokeThickness: 7,
       })
       .setOrigin(0.5)
       .setDepth(2);
