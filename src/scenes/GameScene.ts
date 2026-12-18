@@ -25,7 +25,12 @@ import { BaseScene } from "./BaseScene";
 
 const GROUND_Y_OFFSET = 80; // walkable surface sits at height - 80 = 520
 const PLAYER_X_OFFSET = 126;
-const PLAYER_DISPLAY_SIZE = 92; // 64px sprite * 1.4375 -> sharp hero presence
+const PLAYER_FRAME_SIZE = 80;
+const PLAYER_FEET_Y = 78;
+const PLAYER_SCALE = 92 / 64; // 1.4375 -> preserves exact on-screen hero height
+const PLAYER_DISPLAY_SIZE = PLAYER_FRAME_SIZE * PLAYER_SCALE; // 115
+const PLAYER_FEET_OFFSET = (PLAYER_FEET_Y - PLAYER_FRAME_SIZE / 2) * PLAYER_SCALE;
+const PLAYER_BODY_Y_OFFSET = 12; // hero torso center sits 12px below 80x80 frame midpoint
 const GRAVITY = 1850;
 const JUMP_VELOCITY = -730;
 const JUMP2_VELOCITY = -610;
@@ -387,8 +392,9 @@ export default class GameScene extends BaseScene {
   }
 
   private buildPlayer() {
-    const scale = PLAYER_DISPLAY_SIZE / 64; // 1.4375
-    const spawnY = this.groundY + 2 - 30 * scale;
+    const scale = PLAYER_SCALE;
+    const spawnY = this.groundY + 2 - PLAYER_FEET_OFFSET;
+    const bodyY = spawnY + PLAYER_BODY_Y_OFFSET;
 
     this.playerShadow = this.add
       .ellipse(PLAYER_X_OFFSET, this.groundY + 3, 44, 11, 0x080a12, 0.48)
@@ -405,25 +411,28 @@ export default class GameScene extends BaseScene {
     this.player.setCollideWorldBounds(true);
     this.player.setDepth(3);
 
-    // Resize physics body in unscaled 64x64 texture space so bottom aligns to feet at y_tex = 62
+    // Resize physics body in unscaled 80x80 texture space so bottom aligns to feet at y_tex = 78
     const unscaledW = 34 / scale;
     const unscaledH = 56 / scale;
     this.player.body.setSize(unscaledW, unscaledH);
-    this.player.body.setOffset((64 - unscaledW) / 2, 62 - unscaledH);
+    this.player.body.setOffset(
+      (PLAYER_FRAME_SIZE - unscaledW) / 2,
+      PLAYER_FEET_Y - unscaledH,
+    );
 
     this.player.play(`${this.hero.id}_run`);
 
     this.physics.add.collider(this.player, this.groundBody);
 
-    // Barrier & Star aura VFX sprites attached seamlessly around player center
+    // Barrier & Star aura VFX sprites attached seamlessly around player torso
     this.aegisOverlay = this.add
-      .sprite(PLAYER_X_OFFSET, spawnY, "vfx_aegis_ring", 0)
+      .sprite(PLAYER_X_OFFSET, bodyY, "vfx_aegis_ring", 0)
       .setDisplaySize(116, 116)
       .setDepth(3.5)
       .setVisible(false);
 
     this.starOverlay = this.add
-      .sprite(PLAYER_X_OFFSET, spawnY, "vfx_nova_aura", 0)
+      .sprite(PLAYER_X_OFFSET, bodyY, "vfx_nova_aura", 0)
       .setDisplaySize(124, 124)
       .setDepth(3.6)
       .setVisible(false);
@@ -800,7 +809,7 @@ export default class GameScene extends BaseScene {
 
   private updatePlayerShadowsAndAuras() {
     // Dynamic ground contact shadow shrinks/fades with player altitude
-    const groundRestY = this.groundY + 2 - 30 * (PLAYER_DISPLAY_SIZE / 64);
+    const groundRestY = this.groundY + 2 - PLAYER_FEET_OFFSET;
     const heightAbove = window.Math.max(0, groundRestY - this.player.y);
     const sRatio = PhaserMath.Clamp(1 - heightAbove / 280, 0.35, 1);
     this.playerShadow.setPosition(this.player.x, this.groundY + 3);
@@ -815,8 +824,9 @@ export default class GameScene extends BaseScene {
       this.player.setAlpha(1);
     }
 
-    // Active barrier / star aura loops
-    this.aegisOverlay.setPosition(this.player.x, this.player.y);
+    // Active barrier / star aura loops centered on hero torso
+    const bodyY = this.player.y + PLAYER_BODY_Y_OFFSET;
+    this.aegisOverlay.setPosition(this.player.x, bodyY);
     if (this.aegisActive) {
       if (!this.aegisOverlay.visible) {
         this.aegisOverlay.setVisible(true).play("vfx_aegis_ring");
@@ -825,7 +835,7 @@ export default class GameScene extends BaseScene {
       this.aegisOverlay.stop().setVisible(false);
     }
 
-    this.starOverlay.setPosition(this.player.x, this.player.y);
+    this.starOverlay.setPosition(this.player.x, bodyY);
     if (this.starUntil > this.elapsedMs) {
       if (!this.starOverlay.visible) {
         this.starOverlay.setVisible(true).play("vfx_nova_aura");
@@ -1148,8 +1158,9 @@ export default class GameScene extends BaseScene {
     this.player.play(`${this.hero.id}_slash`, true);
     playSynthSfx("slash");
 
+    const bodyY = this.player.y + PLAYER_BODY_Y_OFFSET;
     const slashVfx = this.add
-      .sprite(this.player.x + 56, this.player.y, "vfx_slash_arc", 0)
+      .sprite(this.player.x + 56, bodyY, "vfx_slash_arc", 0)
       .setDisplaySize(124, 124)
       .setTint(this.hero.slashTint)
       .setDepth(4);
@@ -1159,8 +1170,8 @@ export default class GameScene extends BaseScene {
     // Melee hit box ahead of hero
     const minX = this.player.x + 6;
     const maxX = this.player.x + 124;
-    const minY = this.player.y - 54;
-    const maxY = this.player.y + 46;
+    const minY = bodyY - 54;
+    const maxY = bodyY + 46;
 
     const snapshot = [...this.threats.getChildren()] as ThreatSprite[];
     let hitObstacle = false;
@@ -1193,7 +1204,7 @@ export default class GameScene extends BaseScene {
 
     const wave = this.wavesGroup.create(
       this.player.x + 52,
-      this.player.y,
+      this.player.y + PLAYER_BODY_Y_OFFSET,
       "vfx_crescent_wave",
       0,
     ) as WaveSprite;
@@ -1227,7 +1238,7 @@ export default class GameScene extends BaseScene {
     this.cameras.main.shake(180, 0.008);
 
     const novaVfx = this.add
-      .sprite(this.player.x, this.player.y, "vfx_nova_aura", 0)
+      .sprite(this.player.x, this.player.y + PLAYER_BODY_Y_OFFSET, "vfx_nova_aura", 0)
       .setDisplaySize(160, 160)
       .setDepth(4.5);
     novaVfx.play("vfx_nova_aura");

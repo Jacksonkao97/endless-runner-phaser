@@ -80,7 +80,7 @@ export default class HeroSelectScene extends BaseScene {
         .setInteractive({ useHandCursor: true });
 
       const sprite = this.add
-        .sprite(cx, cardY - 36, hero.texture, 0)
+        .sprite(cx, cardY - 52, hero.texture, 0)
         .setScale(2)
         .setDepth(5);
       sprite.play(`${hero.id}_run`);
