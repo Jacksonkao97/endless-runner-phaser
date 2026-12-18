@@ -73,24 +73,24 @@ export const images: AssetImage[] = [
 ];
 
 export const spritesheets: AssetSpriteSheet[] = [
-  // 3 Playable Isekai Heroes (28 frames each, 64x64/frame in 512x256 sheet)
+  // 3 Playable Isekai Heroes (28 frames each, 80x80/frame in 640x320 sheet)
   {
     key: "hero_male",
     path: "assets/images/heroes/male.png",
-    frameWidth: 64,
-    frameHeight: 64,
+    frameWidth: 80,
+    frameHeight: 80,
   },
   {
     key: "hero_female",
     path: "assets/images/heroes/female.png",
-    frameWidth: 64,
-    frameHeight: 64,
+    frameWidth: 80,
+    frameHeight: 80,
   },
   {
     key: "hero_ogre",
     path: "assets/images/heroes/ogre.png",
-    frameWidth: 64,
-    frameHeight: 64,
+    frameWidth: 80,
+    frameHeight: 80,
   },
 
   // Stage 1-4 Enemies (64x64/frame)
