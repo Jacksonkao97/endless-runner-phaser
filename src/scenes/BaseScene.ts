@@ -63,64 +63,111 @@ export class BaseScene extends Scene {
     const centerX = width / 2;
     const centerY = height / 2;
 
-    // dim overlay
+    // Dedicated modal depth layer cleanly above MenuScene & HUD elements
+    const MODAL_DEPTH = 50;
+
+    // Full-screen dim backdrop (blocks clicks behind modal)
     const overlay = this.add
-      .rectangle(centerX, centerY, width, height, 0x000000, 0.7)
-      .setInteractive(); // blocks clicks behind it
+      .rectangle(centerX, centerY, width, height, 0x050814, 0.78)
+      .setDepth(MODAL_DEPTH)
+      .setInteractive();
 
-    // dialog box
-    const box = this.add.rectangle(centerX, centerY, 380, 160, 0x111111);
-    box.setStrokeStyle(1, 0x333333);
+    // Gilded RPG dialog panel
+    const box = this.add
+      .rectangle(centerX, centerY, 420, 198, 0x0f172a, 0.97)
+      .setStrokeStyle(2, 0xfacc15, 0.9)
+      .setDepth(MODAL_DEPTH + 1);
 
-    // message
+    const crest = this.add
+      .text(centerX, centerY - 70, t("confirm.title"), {
+        fontSize: "12px",
+        color: "#38bdf8",
+        fontFamily: "Black Ops One",
+        letterSpacing: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(MODAL_DEPTH + 2);
+
+    const divider = this.add
+      .rectangle(centerX, centerY - 50, 260, 1, 0xfacc15, 0.35)
+      .setDepth(MODAL_DEPTH + 2);
+
     const text = this.add
-      .text(centerX, centerY - 30, message, {
+      .text(centerX, centerY - 12, message, {
+        fontSize: "17px",
+        color: "#f8fafc",
+        fontFamily: "Black Ops One",
+        align: "center",
+        lineSpacing: 6,
+        wordWrap: { width: 370 },
+      })
+      .setOrigin(0.5)
+      .setDepth(MODAL_DEPTH + 2);
+
+    // Yes pill button
+    const yesBg = this.add
+      .rectangle(centerX - 78, centerY + 54, 120, 38, 0xf26500, 1)
+      .setStrokeStyle(2, 0xfdba74)
+      .setDepth(MODAL_DEPTH + 2)
+      .setInteractive({ useHandCursor: true });
+
+    const yes = this.add
+      .text(centerX - 78, centerY + 54, t("confirm.yes"), {
         fontSize: "16px",
         color: "#ffffff",
         fontFamily: "Black Ops One",
-        align: "center",
-        wordWrap: { width: 400 },
-      })
-      .setOrigin(0.5);
-
-    // yes button
-    const yes = this.add
-      .text(centerX - 60, centerY + 40, t("confirm.yes"), {
-        fontSize: "16px",
-        color: "#f26500",
-        fontFamily: "Black Ops One",
+        letterSpacing: 1,
       })
       .setOrigin(0.5)
+      .setDepth(MODAL_DEPTH + 3);
+
+    // No pill button
+    const noBg = this.add
+      .rectangle(centerX + 78, centerY + 54, 120, 38, 0x1e293b, 1)
+      .setStrokeStyle(2, 0x475569)
+      .setDepth(MODAL_DEPTH + 2)
       .setInteractive({ useHandCursor: true });
 
-    // no button
     const no = this.add
-      .text(centerX + 60, centerY + 40, t("confirm.no"), {
+      .text(centerX + 78, centerY + 54, t("confirm.no"), {
         fontSize: "16px",
-        color: "#f26500",
+        color: "#cbd5e1",
         fontFamily: "Black Ops One",
+        letterSpacing: 1,
       })
       .setOrigin(0.5)
-      .setInteractive({ useHandCursor: true });
+      .setDepth(MODAL_DEPTH + 3);
 
     let selectedIndex = 0;
-    const options = [yes, no];
 
     const highlight = (index: number) => {
-      yes.setColor(index === 0 ? "#f26500" : "#aaaaaa");
-      no.setColor(index === 1 ? "#f26500" : "#aaaaaa");
+      const yesActive = index === 0;
+      yesBg.setFillStyle(yesActive ? 0xf26500 : 0x1e293b, 1);
+      yesBg.setStrokeStyle(2, yesActive ? 0xfdba74 : 0x475569);
+      yes.setColor(yesActive ? "#ffffff" : "#94a3b8");
+
+      noBg.setFillStyle(!yesActive ? 0x334155 : 0x1e293b, 1);
+      noBg.setStrokeStyle(2, !yesActive ? 0x38bdf8 : 0x475569);
+      no.setColor(!yesActive ? "#ffffff" : "#94a3b8");
     };
 
     highlight(selectedIndex);
-
     onOpen?.();
 
+    const modalItems: GameObjects.GameObject[] = [
+      overlay,
+      box,
+      crest,
+      divider,
+      text,
+      yesBg,
+      yes,
+      noBg,
+      no,
+    ];
+
     const destroy = () => {
-      overlay.destroy();
-      box.destroy();
-      text.destroy();
-      yes.destroy();
-      no.destroy();
+      modalItems.forEach((item) => item.destroy());
       this.input.keyboard!.off("keydown", onKeyDown);
       onClose?.();
     };
@@ -139,7 +186,13 @@ export class BaseScene extends Scene {
 
         case " ":
         case "Enter":
-          options[selectedIndex].emit("pointerup");
+          if (selectedIndex === 0) {
+            destroy();
+            onYes();
+          } else {
+            destroy();
+            onNo();
+          }
           break;
 
         case "Escape":
@@ -151,19 +204,19 @@ export class BaseScene extends Scene {
 
     this.input.keyboard!.on("keydown", onKeyDown);
 
-    yes.on("pointerover", () => {
+    yesBg.on("pointerover", () => {
       selectedIndex = 0;
       highlight(0);
     });
-    no.on("pointerover", () => {
+    noBg.on("pointerover", () => {
       selectedIndex = 1;
       highlight(1);
     });
-    yes.on("pointerup", () => {
+    yesBg.on("pointerup", () => {
       destroy();
       onYes();
     });
-    no.on("pointerup", () => {
+    noBg.on("pointerup", () => {
       destroy();
       onNo();
     });

@@ -52,6 +52,7 @@ export default {
   "footer.version": "版本",
 
   // Leaderboard
+  "leaderboard.crest": "✦ 勇者殿堂 ✦",
   "leaderboard.title": "排行榜",
   "leaderboard.rank": "排名",
   "leaderboard.player": "玩家",
@@ -101,12 +102,16 @@ export default {
   "credits.hint": "[ ESC / BACKSPACE ] 返回  ·  [ ↑↓ ] 滚动",
 
   // Shared
+  "confirm.title": "✦ 确认提示 ✦",
   "confirm.yes": "是",
   "confirm.no": "否",
 
+  "gameover.crest": "✦ 冒险终章 ✦",
+  "gameover.crestBest": "✦ 传奇新纪录 ✦",
   "gameover.title": "游戏结束",
   "gameover.score": "得分",
   "gameover.best": "最高",
+  "gameover.time": "用时",
   "gameover.newBest": "✦ 新纪录 ✦",
   "gameover.retry": "再玩一次",
   "gameover.changeHero": "更换勇者",
