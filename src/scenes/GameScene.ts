@@ -23,7 +23,8 @@ import { t } from "../i18n";
 import Settings from "../settings";
 import { BaseScene } from "./BaseScene";
 
-const GROUND_Y_OFFSET = 80; // walkable surface sits at height - 80 = 520
+const GROUND_Y_OFFSET = 80; // floor top rim sits at height - 80 = 520
+const GROUND_WALK_OFFSET = 6; // walkable surface center sits at groundY + 6 = 526
 const PLAYER_X_OFFSET = 126;
 const PLAYER_FRAME_SIZE = 80;
 const PLAYER_FEET_Y = 78;
@@ -384,20 +385,34 @@ export default class GameScene extends BaseScene {
   }
 
   private buildGroundCollider(width: number) {
-    // Solid collider top sits strictly at groundY + 2 = 522 so hero feet (y_tex = 62) stay planted
+    // Solid collider top sits at groundY + GROUND_WALK_OFFSET (526) — dead center of the walkable road band
     this.groundBody = this.add
-      .rectangle(width / 2, this.groundY + 22, width * 2, 40, 0x000000, 0)
+      .rectangle(
+        width / 2,
+        this.groundY + GROUND_WALK_OFFSET + 20,
+        width * 2,
+        40,
+        0x000000,
+        0,
+      )
       .setDepth(-10);
     this.physics.add.existing(this.groundBody, true);
   }
 
   private buildPlayer() {
     const scale = PLAYER_SCALE;
-    const spawnY = this.groundY + 2 - PLAYER_FEET_OFFSET;
+    const spawnY = this.groundY + GROUND_WALK_OFFSET - PLAYER_FEET_OFFSET;
     const bodyY = spawnY + PLAYER_BODY_Y_OFFSET;
 
     this.playerShadow = this.add
-      .ellipse(PLAYER_X_OFFSET, this.groundY + 3, 44, 11, 0x080a12, 0.48)
+      .ellipse(
+        PLAYER_X_OFFSET,
+        this.groundY + GROUND_WALK_OFFSET + 1,
+        44,
+        11,
+        0x080a12,
+        0.48,
+      )
       .setDepth(1.6);
 
     this.player = this.physics.add.sprite(
@@ -809,10 +824,10 @@ export default class GameScene extends BaseScene {
 
   private updatePlayerShadowsAndAuras() {
     // Dynamic ground contact shadow shrinks/fades with player altitude
-    const groundRestY = this.groundY + 2 - PLAYER_FEET_OFFSET;
+    const groundRestY = this.groundY + GROUND_WALK_OFFSET - PLAYER_FEET_OFFSET;
     const heightAbove = window.Math.max(0, groundRestY - this.player.y);
     const sRatio = PhaserMath.Clamp(1 - heightAbove / 280, 0.35, 1);
-    this.playerShadow.setPosition(this.player.x, this.groundY + 3);
+    this.playerShadow.setPosition(this.player.x, this.groundY + GROUND_WALK_OFFSET + 1);
     this.playerShadow.setScale(sRatio, sRatio);
     this.playerShadow.setAlpha(0.48 * sRatio);
 
@@ -888,7 +903,7 @@ export default class GameScene extends BaseScene {
     const obsCfg = stage.obstacle;
     const scale = obsCfg.displaySize / 64;
     const spawnX = this.scale.width + obsCfg.displaySize;
-    const spawnY = this.groundY + 2 - 30 * scale;
+    const spawnY = this.groundY + obsCfg.groundOffsetY - 30 * scale;
 
     const obs = this.threats.create(
       spawnX,
@@ -914,7 +929,14 @@ export default class GameScene extends BaseScene {
     obs.__maxHp = 999;
     obs.__speedMult = 1.0; // strictly locked to floor!
     obs.__shadow = this.add
-      .ellipse(spawnX, this.groundY + 3, 46, 11, 0x080a12, 0.44)
+      .ellipse(
+        spawnX,
+        this.groundY + obsCfg.groundOffsetY,
+        obsCfg.shadowW,
+        obsCfg.shadowH,
+        0x080a12,
+        obsCfg.shadowAlpha,
+      )
       .setDepth(1.5);
   }
 
@@ -926,7 +948,7 @@ export default class GameScene extends BaseScene {
     const scale = cfg.displaySize / 64;
     const spawnX = this.scale.width + cfg.displaySize;
     const spawnY = isGrounded
-      ? this.groundY + 2 - 30 * scale
+      ? this.groundY + GROUND_WALK_OFFSET - 30 * scale
       : this.groundY - cfg.yOffset;
 
     const enemy = this.threats.create(
@@ -963,7 +985,7 @@ export default class GameScene extends BaseScene {
     enemy.__shadow = this.add
       .ellipse(
         spawnX,
-        this.groundY + 3,
+        this.groundY + GROUND_WALK_OFFSET + 1,
         isGrounded ? 42 : 28,
         isGrounded ? 10 : 7,
         0x080a12,
@@ -997,20 +1019,28 @@ export default class GameScene extends BaseScene {
 
   private spawnProp() {
     const stage = STAGES[this.currentStageIndex];
-    const key = stage.props[PhaserMath.Between(0, stage.props.length - 1)];
-    const displaySz = 80;
+    const propCfg = stage.props[PhaserMath.Between(0, stage.props.length - 1)];
+    const displaySz = propCfg.displaySize;
     const scale = displaySz / 64;
     const spawnX = this.scale.width + displaySz;
-    const spawnY = this.groundY + 2 - 30 * scale;
+    const spawnY = this.groundY + propCfg.groundOffsetY - 30 * scale;
 
     const prop = this.add
-      .image(spawnX, spawnY, key)
+      .image(spawnX, spawnY, propCfg.texture)
       .setDisplaySize(displaySz, displaySz)
       .setTint(stage.tintColor)
-      .setDepth(1.2) as PropSprite;
+      .setAlpha(0.95)
+      .setDepth(propCfg.depth ?? 1.15) as PropSprite;
 
     prop.__shadow = this.add
-      .ellipse(spawnX, this.groundY + 3, 44, 10, 0x080a12, 0.34)
+      .ellipse(
+        spawnX,
+        this.groundY + propCfg.groundOffsetY,
+        propCfg.shadowW,
+        propCfg.shadowH,
+        0x080a12,
+        propCfg.shadowAlpha,
+      )
       .setDepth(1.1);
 
     this.propsGroup.add(prop);
@@ -1055,7 +1085,7 @@ export default class GameScene extends BaseScene {
     drop.__baseY = y;
     drop.__phase = window.Math.random() * 6.28;
     drop.__shadow = this.add
-      .ellipse(x, this.groundY + 3, 22, 6, 0x080a12, 0.25)
+      .ellipse(x, this.groundY + GROUND_WALK_OFFSET + 1, 22, 6, 0x080a12, 0.25)
       .setDepth(1.5);
   }
 
