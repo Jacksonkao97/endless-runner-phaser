@@ -196,8 +196,4 @@ export const spritesheets: AssetSpriteSheet[] = [
 
 export const audio: AssetAudio[] = [
   { key: "bgm", path: "assets/audio/bgm_1.mp3" },
-  { key: "sfx_jump", path: "assets/audio/jump_1.mp3" },
-  { key: "sfx_double_jump", path: "assets/audio/jump_1.mp3" },
-  { key: "sfx_land", path: "assets/audio/landing_1.mp3" },
-  { key: "sfx_death", path: "assets/audio/dead_1.mp3" },
 ];

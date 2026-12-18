@@ -184,23 +184,18 @@ To add a language:
 **Development**
 Jackson Kao
 
-**Art & Assets** (itch.io)
+**Art & Assets**
+Original 16-bit/32-bit Isekai Pixel Art generated with Nano Banana 3 (custom heroes, 4 endless stages, enemies, obstacles, props, drops, HUD, and animated VFX).
 
-- GandalfHardcore — 2D Pixel Art Asset Pack
-- Zerie — 16-bit Character & Monster Pack
-- ShinobuGaen — Demo_lugio Pack
-- LuizMelo — Monsters Creatures Fantasy Pack
+**Sound Effects**
+Original 16-bit retro SFX synthesized in-browser via the Web Audio API (`src/audio/synthSfx.ts`).
 
 **Music**
 LunaLucid — Creative Commons Collection 2015 ([lunalucid.itch.io](https://lunalucid.itch.io)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-
-**Sound Effects** — [Pixabay](https://pixabay.com)
-Contributors: `freesound_community`, `jofae`, `u_qqkrn9bn55`.
-Pixabay Content License: free to use and modify, no attribution required (credit is appreciated). Full terms: <https://pixabay.com/service/license-summary/>
 
 **Built With**
 Phaser 4 · TypeScript · Vite · Firebase
 
 ## 📄 License
 
-The source code is MIT — see [LICENSE](LICENSE). Third-party art, music, and sound effects keep their creators' licenses (see [Credits](#-credits)).
+The source code is MIT — see [LICENSE](LICENSE). Third-party music keeps its creator's license (see [Credits](#-credits)).

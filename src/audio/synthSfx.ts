@@ -1,6 +1,10 @@
 import Settings from "../settings";
 
 export type SynthSfxKind =
+  | "jump"
+  | "doubleJump"
+  | "land"
+  | "death"
   | "slash"
   | "wave"
   | "nova"
@@ -61,6 +65,39 @@ function playTone(
   osc.stop(now + duration + 0.01);
 }
 
+function playFilteredNoise(
+  ctx: AudioContext,
+  startOffset: number,
+  duration: number,
+  cutoffHz: number,
+  gainPeak: number,
+): void {
+  const now = ctx.currentTime + startOffset;
+  const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * duration));
+  const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < sampleCount; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(cutoffHz, now);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(gainPeak, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(now);
+  src.stop(now + duration + 0.01);
+}
+
 export function playSynthSfx(kind: SynthSfxKind): void {
   const vol = Settings.load().sfxVolume;
   if (vol <= 0) return;
@@ -72,6 +109,23 @@ export function playSynthSfx(kind: SynthSfxKind): void {
 
   try {
     switch (kind) {
+      case "jump":
+        playTone(ctx, 0, 0.11, 240, 560, v * 0.72, "triangle");
+        playTone(ctx, 0.01, 0.09, 480, 740, v * 0.35, "sine");
+        break;
+      case "doubleJump":
+        playTone(ctx, 0, 0.12, 420, 880, v * 0.68, "triangle");
+        playTone(ctx, 0.02, 0.12, 660, 1180, v * 0.45, "sine");
+        break;
+      case "land":
+        playTone(ctx, 0, 0.065, 135, 52, v * 0.6, "triangle");
+        playFilteredNoise(ctx, 0, 0.045, 520, v * 0.35);
+        break;
+      case "death":
+        playTone(ctx, 0, 0.14, 392, 294, v * 0.75, "sawtooth");
+        playTone(ctx, 0.12, 0.16, 294, 220, v * 0.72, "triangle");
+        playTone(ctx, 0.25, 0.28, 220, 98, v * 0.85, "sawtooth");
+        break;
       case "slash":
         playTone(ctx, 0, 0.11, 660, 170, v * 0.85, "sawtooth");
         playTone(ctx, 0.01, 0.09, 320, 110, v * 0.65, "triangle");

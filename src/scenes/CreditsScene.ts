@@ -102,14 +102,8 @@ export default class CreditsScene extends BaseScene {
       {
         label: "SOUND EFFECTS",
         lines: [
-          "freesound_community",
-          "via Pixabay",
-          "",
-          "jofae",
-          "via Pixabay",
-          "",
-          "u_qqkrn9bn55",
-          "via Pixabay",
+          "Original 16-bit Retro SFX",
+          "Custom Web Audio Synthesizer",
         ],
       },
       {
