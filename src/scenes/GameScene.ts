@@ -6,6 +6,7 @@ import {
   Time,
   type Types,
 } from "phaser";
+import { playBgm, preloadStageBgmsInBackground } from "../audio/bgmManager";
 import { playSynthSfx } from "../audio/synthSfx";
 import {
   ensureHeroAnimations,
@@ -212,6 +213,8 @@ export default class GameScene extends BaseScene {
     this.setupInput();
 
     this.showStageBanner(STAGES[0]);
+    playBgm(this, STAGES[0].bgm, 700);
+    preloadStageBgmsInBackground(this);
     this.scheduleThreat();
     this.scheduleProp();
     this.scheduleDrop();
@@ -725,6 +728,7 @@ export default class GameScene extends BaseScene {
 
     this.mistRect.setFillStyle(nextStage.mistColor, nextStage.mistAlpha);
     playSynthSfx("stageUp");
+    playBgm(this, nextStage.bgm, 1200);
     this.showStageBanner(nextStage);
   }
 

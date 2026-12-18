@@ -93,10 +93,9 @@ export default class CreditsScene extends BaseScene {
       {
         label: "MUSIC",
         lines: [
-          "LunaLucid",
-          "Creative Commons Collection 2015",
-          "lunalucid.itch.io",
-          "Licensed under CC BY 4.0",
+          "Original Isekai Soundtrack",
+          "Generated with Google Lyria 4",
+          "4 Custom Stage Themes",
         ],
       },
       {

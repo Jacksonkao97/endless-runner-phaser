@@ -1,4 +1,5 @@
-import { GameObjects, Math, Sound } from "phaser";
+import { GameObjects, Math } from "phaser";
+import { syncBgmVolume } from "../audio/bgmManager";
 import { t } from "../i18n";
 import Settings, { type GameSettings } from "../settings";
 import { BaseScene } from "./BaseScene";
@@ -427,11 +428,7 @@ export default class SettingsScene extends BaseScene {
 
   private saveAndApply() {
     Settings.save(this.current);
-
-    const music = this.sound.get("bgm");
-    if (music) {
-      (music as Sound.WebAudioSound).setVolume(this.current.bgmVolume);
-    }
+    syncBgmVolume(this.current.bgmVolume);
 
     this.scene.manager.scenes
       .filter((scene) => this.scene.isActive(scene.scene.key))
