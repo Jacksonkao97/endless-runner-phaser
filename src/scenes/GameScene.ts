@@ -319,7 +319,7 @@ export default class GameScene extends BaseScene {
     if (onGround && !this.isOnGround) {
       this.jumpCount = 0;
       this.landingUntil = this.elapsedMs + 130;
-      this.playSfx("sfx_land");
+      playSynthSfx("land");
     }
     this.isOnGround = onGround;
 
@@ -1174,12 +1174,12 @@ export default class GameScene extends BaseScene {
     if (this.isOnGround && this.jumpCount === 0) {
       this.player.setVelocityY(JUMP_VELOCITY);
       this.jumpCount = 1;
-      this.playSfx("sfx_jump");
+      playSynthSfx("jump");
       this.player.play(`${this.hero.id}_jump_start`);
     } else if (!this.isOnGround && this.jumpCount < maxJumps) {
       this.player.setVelocityY(JUMP2_VELOCITY);
       this.jumpCount += 1;
-      this.playSfx("sfx_double_jump");
+      playSynthSfx("doubleJump");
       this.player.play(`${this.hero.id}_jump_start`);
     }
   }
@@ -1570,7 +1570,7 @@ export default class GameScene extends BaseScene {
       });
     };
 
-    this.playSfx("sfx_death");
+    playSynthSfx("death");
     this.player.play(`${this.hero.id}_dead`);
     this.player.once("animationcomplete", () => {
       this.time.delayedCall(380, finishToScene);
