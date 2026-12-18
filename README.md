@@ -1,6 +1,6 @@
-# Endless Runner 🏃‍♂️
+# Endless Runner — Isekai Chronicles ⚔️
 
-A 2D endless runner built with **Phaser 4**, **TypeScript**, and **Vite**. Dodge enemies, chain double jumps, and chase a new high score — with English/Chinese localization and a global Firebase leaderboard.
+A 2D Japanese isekai pixel-art endless runner built with **Phaser 4**, **TypeScript**, and **Vite**. Choose from 3 playable heroes, battle across 4 crossfading fantasy realms, unleash combat skills and collect 7 mid-game drops — with 100% original AI-generated art & music, custom Web Audio retro SFX, English/Chinese localization, and a global Firebase leaderboard.
 
 ![Phaser 4](https://img.shields.io/badge/Phaser-4-8b5cf6?logo=phaser)
 ![TypeScript](https://img.shields.io/badge/TypeScript-blue?logo=typescript)
@@ -15,51 +15,61 @@ A 2D endless runner built with **Phaser 4**, **TypeScript**, and **Vite**. Dodge
 
 ## ✨ Features
 
-- **Endless runner gameplay** — auto-scrolling world that keeps speeding up; your score grows with distance
-- **Rising difficulty** — enemies spawn closer together as your score climbs
-- **Double jump** — a second, smaller jump in mid-air
-- **Three enemy types** — orcs on the ground, floating eyeballs at mid height, and high flyers; the airborne ones punish badly timed jumps and double jumps
-- **Parallax backgrounds** — 5-layer scrolling sky, hills, and treelines for depth
-- **Ambient decorations** — clouds, tents, and grass spawn and scroll independently
-- **Global leaderboard** — submit your score with a name and compete for the top 10 (Firebase Firestore)
-- **Local best score** — your personal best is saved in the browser
-- **Keyboard, mouse, and touch support** — every screen can be used with the keyboard or a pointer
-- **Internationalization (i18n)** — English and Chinese (中文)
-- **Settings** — BGM/SFX volume, screen contrast, and language, all saved locally
-- **Credits screen** — auto-scrolls, with manual scrolling by keyboard or mouse wheel
+- **3 Playable Isekai Heroes** — **Kaelen** (Isekai Spellblade), **Seraphina** (Valkyrie Mage-Knight), and **Raiden** (Berserker Oni-Ogre), each with 28-frame pixel-art animations (Run, Jump/Fall/Land, Slash, Cast, Hurt, Death)
+- **4 Data-Driven Endless Stages** — smooth visual and musical crossfades across *Emerald Kingdom Plains* (0+), *Spirit Elf Forest* (1,000+), *Volcanic Dragon Ridge* (2,500+), and *Demon Lord's Citadel* (4,500+ endless), each with unique ground/mid/high enemies, obstacles, roadside props, parallax layers, and custom stage BGM
+- **Combat Skills & Animated VFX** — Melee Mana Slash, piercing Crescent Wave projectile, and screen-clearing Overdrive Nova with 4-frame animated VFX sprites
+- **3 Lives System & 7 Mid-Game Drops** — start with 3 hearts (max 5) with post-hit invulnerability frames; collect *Heart Elixir*, *Aegis Barrier* (1-hit shield), *Star Blessing* (6s smash invulnerability), *Mana Crystal*, *Feather of Wind* (8s 2× score & triple jump), *Chrono Hourglass* (6s slow-motion), and *Gold Mana Coin*
+- **100% Original Audio & Pixel Art** — Nano Banana 3 pixel art, 4 loudness-normalized Google Lyria 4 stage soundtracks (lazy-loaded after boot), and 13 custom Web Audio 16-bit retro SFX
+- **Isekai UI & Splash Screen** — arcane summoning splash screen with live running hero progress bar, animated Hero Select, Hall of Heroes Leaderboard, RPG Quest Summary Game Over screen, Pause overlay, and custom pixel-art favicon
+- **Global Leaderboard & Local Best** — submit scores to the top 10 (Firebase Firestore) and track your local best score in-browser
+- **Keyboard, Mouse & Touch Support** — full desktop and mobile playability with on-screen skill and pause buttons
+- **Localization & Settings** — English and Chinese (中文), plus persisted BGM/SFX volume, screen contrast, language, and selected hero
 
 ## 🕹️ Controls
 
-| Action | Keys |
+| Action | Keys / Pointer |
 |---|---|
-| Jump / Double Jump | `Space`, `↑`, `W`, or tap / click anywhere |
-| Menu Navigation | `↑` `↓` / `W` `S` |
+| Jump / Double Jump *(Triple Jump with Wind Feather)* | `Space`, `↑`, `W`, or tap / left-click |
+| Melee Mana Slash | `J`, `Z`, `F`, right-click, or on-screen `[J]` button |
+| Crescent Wave *(Piercing Projectile)* | `K`, `X`, or on-screen `[K]` button |
+| Overdrive Nova *(Screen Clear at 100% charge)* | `L`, `C`, or on-screen `[L]` button |
+| Pause / Resume | `P`, `Escape`, or top-right `\|\|` button |
+| Menu & Hero Select Navigation | `↑` `↓` `←` `→` / `W` `A` `S` `D` |
 | Confirm / Select | `Space`, `Enter` |
-| Adjust Slider / Change Language (Settings) | `←` `→` / `A` `D` |
-| Switch Yes / No (dialogs) | `←` `→` / `A` `D` |
-| Back / Cancel | `Escape` (also `Backspace` on Leaderboard and Credits) |
+| Back / Cancel | `Escape` (also `Backspace` on Hero Select, Leaderboard & Credits) |
 | Retry (Game Over) | `R` |
 | Credits Scroll | `↑` `↓` / `W` `S`, mouse wheel |
 
 ## 🛠️ Tech Stack
 
-- **[Phaser 4](https://phaser.io/)** — game framework (Arcade physics)
-- **TypeScript** — type-safe game logic
-- **Vite** — dev server and build tooling
-- **Firebase** — Firestore for the leaderboard, Anonymous Auth for writes
+- **[Phaser 4](https://phaser.io/)** — game framework (Arcade physics, crisp pixel-art rendering)
+- **TypeScript** — strict type-safe game logic and data-driven stage/hero registries
+- **Vite** — dev server and production bundling
+- **Web Audio API** — zero-dependency 16-bit retro SFX synthesizer
+- **Firebase** — Firestore for the global leaderboard, Anonymous Auth for writes
 - **Google Fonts (WebFontLoader)** — "Black Ops One" display font
-- **GitHub Actions + GitHub Pages** — build and hosting
+- **GitHub Actions + GitHub Pages** — automated build and hosting
 
 ## 📁 Project Structure
 
 ```
 ├── .github/workflows/deploy.yml  # Build + deploy to GitHub Pages on push to main
-├── public/assets/                # Images, spritesheets, and audio (served as-is)
+├── public/
+│   ├── favicon.svg               # Custom 16x16 pixel-art isekai sword crest favicon
+│   └── assets/
+│       ├── audio/                # 4 custom Google Lyria 4 stage BGM MP3s
+│       └── images/               # Heroes, stages, floors, enemies, props, drops, HUD & VFX
 ├── src/
-│   ├── main.ts                   # Loads the font, then creates the game and registers scenes
-│   ├── assets.ts                 # Asset manifest (key → path) loaded by PreloadScene
-│   ├── settings.ts               # Persisted settings (localStorage)
+│   ├── main.ts                   # Font loading, pixel-art Phaser config & scene registration
+│   ├── assets.ts                 # Preload & lazy-load asset manifests
+│   ├── settings.ts               # Persisted settings & selected hero (localStorage)
 │   ├── firebase.ts               # Firebase app, Firestore, and anonymous sign-in
+│   ├── audio/
+│   │   ├── bgmManager.ts         # Per-stage BGM crossfade & background lazy-loader
+│   │   └── synthSfx.ts           # Web Audio 16-bit retro SFX synthesizer (13 effects)
+│   ├── data/
+│   │   ├── heroes.ts             # 3-hero registry & 28-frame animation setup
+│   │   └── stages.ts             # Data-driven 4-stage biome, enemy, obstacle & prop registry
 │   ├── services/
 │   │   └── leaderboard.ts        # submitScore / fetchTopScores
 │   ├── i18n/
@@ -67,12 +77,13 @@ A 2D endless runner built with **Phaser 4**, **TypeScript**, and **Vite**. Dodge
 │   │   ├── en.ts                 # English strings (defines the translation keys)
 │   │   └── zh.ts                 # Chinese strings
 │   └── scenes/
-│       ├── BaseScene.ts          # Shared footer, confirm dialog, SFX, contrast overlay
-│       ├── PreloadScene.ts       # First scene: asset loading with a progress bar
-│       ├── MenuScene.ts          # Main menu, starts the background music
-│       ├── GameScene.ts          # Core gameplay loop and tuning constants
-│       ├── GameOverScene.ts      # Score, local best, name entry, and score submission
-│       ├── LeaderboardScene.ts   # Global top 10
+│       ├── BaseScene.ts          # Shared footer, RPG confirm dialog, SFX, contrast overlay
+│       ├── PreloadScene.ts       # Isekai splash screen with live running hero & RPG mana bar
+│       ├── MenuScene.ts          # Main menu with scrolling parallax & Stage 1 BGM
+│       ├── HeroSelectScene.ts    # Animated 3-hero selector with slash flourish preview
+│       ├── GameScene.ts          # Core runner loop, combat, drops, 3 lives & stage transitions
+│       ├── GameOverScene.ts      # RPG quest summary card, hero portrait & score submission
+│       ├── LeaderboardScene.ts   # Hall of Heroes global top 10 over Spirit Elf Forest
 │       ├── SettingsScene.ts      # Volume and contrast sliders, language selector
 │       └── CreditsScene.ts       # Auto-scrolling credits
 ├── index.html
