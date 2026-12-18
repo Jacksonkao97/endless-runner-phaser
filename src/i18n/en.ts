@@ -52,6 +52,7 @@ export default {
   "footer.version": "Version",
 
   // Leaderboard
+  "leaderboard.crest": "✦ HALL OF HEROES ✦",
   "leaderboard.title": "Leaderboard",
   "leaderboard.rank": "Rank",
   "leaderboard.player": "Player",
@@ -101,12 +102,16 @@ export default {
   "credits.hint": "[ ESC / BACKSPACE ] BACK  ·  [ ↑↓ ] SCROLL",
 
   // Shared
+  "confirm.title": "✦ CONFIRM ✦",
   "confirm.yes": "Yes",
   "confirm.no": "No",
 
+  "gameover.crest": "✦ JOURNEY'S END ✦",
+  "gameover.crestBest": "✦ LEGENDARY RECORD ✦",
   "gameover.title": "GAME OVER",
   "gameover.score": "SCORE",
   "gameover.best": "BEST",
+  "gameover.time": "TIME",
   "gameover.newBest": "✦ NEW BEST ✦",
   "gameover.retry": "Play Again",
   "gameover.changeHero": "Change Hero",
