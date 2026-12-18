@@ -1,4 +1,4 @@
-import type { Sound } from "phaser";
+import type { GameObjects, Sound } from "phaser";
 import { t } from "../i18n";
 import Settings from "../settings";
 import { BaseScene } from "./BaseScene";
@@ -7,14 +7,19 @@ export default class MenuScene extends BaseScene {
   public bgm!: Sound.WebAudioSound;
 
   private keyboardActive = true;
+  private farBg?: GameObjects.TileSprite;
+  private midBg?: GameObjects.TileSprite;
+  private floorStrip?: GameObjects.TileSprite;
 
   constructor() {
     super("Menu");
   }
 
   create() {
+    this.keyboardActive = true;
+
     const buttons = [
-      { label: t("menu.play"), scene: "Game" },
+      { label: t("menu.play"), scene: "HeroSelect" },
       { label: t("menu.leaderboard"), scene: "Leaderboard" },
       { label: t("menu.settings"), scene: "Settings" },
       { label: t("menu.credits"), scene: "Credits" },
@@ -39,18 +44,36 @@ export default class MenuScene extends BaseScene {
     const { width, height } = this.scale;
     const centerX = width / 2;
     const centerY = height / 2;
+    const groundY = height - 80;
+
+    // Scenic Stage 1 parallax backdrop behind menu
+    this.farBg = this.add
+      .tileSprite(centerX, groundY / 2, width, groundY, "bg_stage1_far")
+      .setDepth(-3);
+    this.midBg = this.add
+      .tileSprite(centerX, groundY / 2, width, groundY, "bg_stage1_mid")
+      .setDepth(-2);
+    this.floorStrip = this.add
+      .tileSprite(centerX, groundY - 12 + 46, width, 92, "floor_stage1")
+      .setDepth(-1);
+    this.add
+      .rectangle(centerX, centerY, width, height, 0x0a0e1a, 0.56)
+      .setDepth(0);
 
     this.add
-      .text(centerX, centerY - 100, t("menu.title"), {
-        fontSize: "40px",
+      .text(centerX, centerY - 110, t("menu.title"), {
+        fontSize: "42px",
         color: "#DFE8A6",
         fontFamily: "Black Ops One",
+        stroke: "#090d16",
+        strokeThickness: 6,
       })
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(2);
 
     let selectedIndex = 0;
     const buttonRefs = buttons.map((btn, i) =>
-      this.createButton(centerX, centerY - 20 + i * 40, btn.label, () => {
+      this.createButton(centerX, centerY - 25 + i * 42, btn.label, () => {
         if (btn.scene) {
           this.scene.start(btn.scene);
         } else {
@@ -58,10 +81,10 @@ export default class MenuScene extends BaseScene {
             t("menu.exit.confirm"),
             () =>
               window.open(
-           "https://github.com/Jacksonkao97/endless-runner-phaser",
+                "https://github.com/Jacksonkao97/endless-runner-phaser",
                 "_blank",
               ),
-            () => {}, // do nothing on No,
+            () => {},
             () => {
               this.keyboardActive = false;
             },
@@ -75,7 +98,7 @@ export default class MenuScene extends BaseScene {
 
     const highlight = (index: number) => {
       buttonRefs.forEach((btn, i) =>
-        btn.setColor(i === index ? "#ffffff" : "#aaaaaa"),
+        btn.setColor(i === index ? "#ffffff" : "#cbd5e1"),
       );
     };
 
@@ -106,9 +129,16 @@ export default class MenuScene extends BaseScene {
       }
     });
 
-    this.addFooter();
+    this.addFooter(2);
 
     this.applyContrast(Settings.load().contrast);
+  }
+
+  update(_time: number, delta: number) {
+    const dx = 90 * (delta / 1000);
+    if (this.farBg) this.farBg.tilePositionX += dx * 0.16;
+    if (this.midBg) this.midBg.tilePositionX += dx * 0.4;
+    if (this.floorStrip) this.floorStrip.tilePositionX += dx;
   }
 
   private createButton(
@@ -120,14 +150,17 @@ export default class MenuScene extends BaseScene {
     const btn = this.add
       .text(x, y, label, {
         fontSize: "20px",
-        color: "#aaaaaa",
+        color: "#cbd5e1",
         fontFamily: "Black Ops One",
+        stroke: "#090d16",
+        strokeThickness: 4,
       })
       .setOrigin(0.5)
+      .setDepth(2)
       .setInteractive({ useHandCursor: true });
 
     btn.on("pointerover", () => btn.setColor("#ffffff"));
-    btn.on("pointerout", () => btn.setColor("#aaaaaa"));
+    btn.on("pointerout", () => btn.setColor("#cbd5e1"));
     btn.on("pointerdown", () => btn.setColor("#f26500"));
     btn.on("pointerup", () => {
       btn.setColor("#ffffff");

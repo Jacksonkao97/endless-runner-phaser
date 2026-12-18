@@ -8,6 +8,26 @@ export default {
   "menu.credits": "Credits",
   "menu.exit.confirm": "Want to check out\nthe source code?",
 
+  // Hero Select
+  "heroSelect.title": "CHOOSE YOUR HERO",
+  "heroSelect.start": "START QUEST",
+  "heroSelect.back": "← Back",
+  "heroSelect.controls":
+    "JUMP: SPACE / W / ↑   ·   SLASH: J / Z / F / R-CLICK   ·   WAVE: K / X   ·   NOVA: L / C",
+  "heroSelect.hint": "[ ← / → ] SELECT  ·  [ ENTER / SPACE ] START  ·  [ ESC ] BACK",
+
+  "hero.male.name": "KAELEN",
+  "hero.male.title": "Isekai Spellblade",
+  "hero.male.weapon": "Mana Katana",
+
+  "hero.female.name": "SERAPHINA",
+  "hero.female.title": "Valkyrie Mage-Knight",
+  "hero.female.weapon": "Sapphire Blade",
+
+  "hero.ogre.name": "RAIDEN",
+  "hero.ogre.title": "Berserker Oni-Ogre",
+  "hero.ogre.weapon": "Flame Kanabo",
+
   // Settings
   "settings.title": "Settings",
   "settings.bgmVolume": "BGM Volume",
@@ -20,7 +40,7 @@ export default {
   "footer.developedBy": "Developed by",
   "footer.version": "Version",
 
-  // Leaderboard (scaffold for later)
+  // Leaderboard
   "leaderboard.title": "Leaderboard",
   "leaderboard.rank": "Rank",
   "leaderboard.player": "Player",
@@ -33,12 +53,36 @@ export default {
   "leaderboard.colDuration": "TIME",
   "leaderboard.back": "← Back to Menu",
 
-  // Game HUD (scaffold for later)
+  // Stages
+  "stage.banner": "STAGE",
+  "stage.stage1": "Emerald Kingdom Plains",
+  "stage.stage2": "Spirit Elf Forest",
+  "stage.stage3": "Volcanic Dragon Ridge",
+  "stage.stage4": "Demon Lord's Citadel",
+
+  // Game HUD
   "game.score": "Score",
   "game.paused": "Paused",
   "game.gameOver": "Game Over",
   "game.restart": "Restart",
   "game.backToMenu": "Back to Menu",
+  "hud.slash": "SLASH",
+  "hud.wave": "WAVE",
+  "hud.nova": "NOVA",
+  "hud.ready": "READY",
+  "hud.pauseHint": "[ P / ESC ] RESUME",
+  "hud.resume": "Resume",
+  "hud.stagePrefix": "STAGE",
+
+  // Drops & Combat Popups
+  "drop.heart": "+1 LIFE",
+  "drop.aegis": "AEGIS BARRIER",
+  "drop.star": "STAR BLESSING (6s)",
+  "drop.mana": "MANA SURGE",
+  "drop.wind": "WIND FEATHER (8s)",
+  "drop.chrono": "CHRONO SLOW (6s)",
+  "drop.coin": "+75",
+  "drop.shieldBlock": "BLOCKED!",
 
   // Credits
   "credits.title": "CREDITS",
@@ -54,6 +98,8 @@ export default {
   "gameover.best": "BEST",
   "gameover.newBest": "✦ NEW BEST ✦",
   "gameover.retry": "Play Again",
+  "gameover.changeHero": "Change Hero",
+  "gameover.stageReached": "STAGE",
   "gameover.menu": "Main Menu",
   "gameover.hint": "[ R ] RETRY  ·  [ ESC ] MENU",
   "gameover.enterName": "YOUR NAME",

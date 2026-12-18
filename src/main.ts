@@ -4,6 +4,7 @@ import WebFont from "webfontloader";
 import CreditsScene from "./scenes/CreditsScene";
 import GameOverScene from "./scenes/GameOverScene";
 import GameScene from "./scenes/GameScene";
+import HeroSelectScene from "./scenes/HeroSelectScene";
 import LeaderboardScene from "./scenes/LeaderboardScene";
 import MenuScene from "./scenes/MenuScene";
 import PreloadScene from "./scenes/PreloadScene";
@@ -18,6 +19,9 @@ function startGame() {
     backgroundColor: "#4d4d4d",
     render: {
       powerPreference: "high-performance",
+      pixelArt: true,
+      antialias: false,
+      roundPixels: true,
     },
     parent: "game",
     scale: {
@@ -40,6 +44,7 @@ function startGame() {
     scene: [
       PreloadScene,
       MenuScene,
+      HeroSelectScene,
       LeaderboardScene,
       CreditsScene,
       SettingsScene,

@@ -8,6 +8,26 @@ export default {
   "menu.credits": "制作人员",
   "menu.exit.confirm": "想查看\n源代码吗？",
 
+  // Hero Select
+  "heroSelect.title": "选择你的勇者",
+  "heroSelect.start": "开始冒险",
+  "heroSelect.back": "← 返回",
+  "heroSelect.controls":
+    "跳跃: SPACE / W / ↑   ·   斩击: J / Z / F / 右键   ·   剑气: K / X   ·   超载星爆: L / C",
+  "heroSelect.hint": "[ ← / → ] 切换勇者  ·  [ ENTER / SPACE ] 出发  ·  [ ESC ] 返回",
+
+  "hero.male.name": "凯伦",
+  "hero.male.title": "异界魔剑士",
+  "hero.male.weapon": "魔力太刀",
+
+  "hero.female.name": "塞拉菲娜",
+  "hero.female.title": "圣武女武神",
+  "hero.female.weapon": "苍蓝圣剑",
+
+  "hero.ogre.name": "雷电",
+  "hero.ogre.title": "狂战鬼神",
+  "hero.ogre.weapon": "炎晶鬼金棒",
+
   // Settings
   "settings.title": "设置",
   "settings.bgmVolume": "背景音乐音量",
@@ -33,12 +53,36 @@ export default {
   "leaderboard.colDuration": "用时",
   "leaderboard.back": "← 返回主菜单",
 
+  // Stages
+  "stage.banner": "关卡",
+  "stage.stage1": "翡翠王国平原",
+  "stage.stage2": "精灵迷雾森林",
+  "stage.stage3": "赤焰龙脊火山",
+  "stage.stage4": "魔王暗影要塞",
+
   // Game HUD
   "game.score": "分数",
   "game.paused": "暂停",
   "game.gameOver": "游戏结束",
   "game.restart": "重新开始",
   "game.backToMenu": "返回主菜单",
+  "hud.slash": "斩击",
+  "hud.wave": "剑气",
+  "hud.nova": "星爆",
+  "hud.ready": "就绪",
+  "hud.pauseHint": "[ P / ESC ] 继续",
+  "hud.resume": "继续游戏",
+  "hud.stagePrefix": "关卡",
+
+  // Drops & Combat Popups
+  "drop.heart": "+1 生命",
+  "drop.aegis": "神盾护壁",
+  "drop.star": "星辉无敌 (6秒)",
+  "drop.mana": "魔力涌动",
+  "drop.wind": "疾风之羽 (8秒)",
+  "drop.chrono": "时空缓速 (6秒)",
+  "drop.coin": "+75",
+  "drop.shieldBlock": "格挡！",
 
   // Credits
   "credits.title": "制作人员",
@@ -54,6 +98,8 @@ export default {
   "gameover.best": "最高",
   "gameover.newBest": "✦ 新纪录 ✦",
   "gameover.retry": "再玩一次",
+  "gameover.changeHero": "更换勇者",
+  "gameover.stageReached": "到达关卡",
   "gameover.menu": "主菜单",
   "gameover.hint": "[ R ] 重试  ·  [ ESC ] 菜单",
   "gameover.enterName": "你的名字",

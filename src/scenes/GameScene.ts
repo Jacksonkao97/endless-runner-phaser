@@ -1,190 +1,159 @@
-import { GameObjects, Input, Math, Physics, Time, type Types } from "phaser";
+import {
+  GameObjects,
+  Input,
+  Math as PhaserMath,
+  Physics,
+  Time,
+  type Types,
+} from "phaser";
+import { playSynthSfx } from "../audio/synthSfx";
+import {
+  ensureHeroAnimations,
+  getHeroDef,
+  type HeroDef,
+} from "../data/heroes";
+import {
+  ensureStageAndVfxAnimations,
+  getStageIndexForScore,
+  STAGES,
+  type EnemyTierConfig,
+  type StageDef,
+} from "../data/stages";
+import { t } from "../i18n";
 import Settings from "../settings";
 import { BaseScene } from "./BaseScene";
 
-const GROUND_H = 32;
-const GROUND_Y_OFFSET = 80; // px above bottom edge where ground surface sits
-const PLAYER_X_OFFSET = 120; // px from left edge where player stands
-const GRAVITY = 1800; // px/s²
-const JUMP_VELOCITY = -720; // px/s — single jump (clears ground obs)
-const JUMP2_VELOCITY = -600; // px/s — second jump (clears mid obs)
-const SCROLL_SPEED_INITIAL = 380; // px/s
-const SCROLL_ACCELERATION = 8; // px/s per second
-const OBSTACLE_INTERVAL_MIN = 900; // ms
-const OBSTACLE_INTERVAL_MAX = 2200; // ms
-const OBSTACLE_INTERVAL_MIN_FLOOR = 400; // ms — tightest gap at max difficulty
-const OBSTACLE_INTERVAL_MAX_FLOOR = 900; // ms
-const DIFFICULTY_SCORE_SCALE = 3000; // score at which difficulty curve maxes out
+const GROUND_Y_OFFSET = 80; // walkable surface sits at height - 80 = 520
+const PLAYER_X_OFFSET = 126;
+const PLAYER_DISPLAY_SIZE = 92; // 64px sprite * 1.4375 -> sharp hero presence
+const GRAVITY = 1850;
+const JUMP_VELOCITY = -730;
+const JUMP2_VELOCITY = -610;
+const SCROLL_SPEED_INITIAL = 370;
+const SCROLL_ACCELERATION = 6;
+const MAX_BASE_SCROLL_SPEED = 660;
 
-const PLAYER_W = 32;
-const PLAYER_H = 52;
-// const PLAYER_H_CROUCH = 26; // half height when crouching
+const OBSTACLE_INTERVAL_MIN = 980;
+const OBSTACLE_INTERVAL_MAX = 2100;
+const OBSTACLE_INTERVAL_MIN_FLOOR = 480;
+const OBSTACLE_INTERVAL_MAX_FLOOR = 980;
+const DIFFICULTY_SCORE_SCALE = 5500;
 
-const OBS_W = 48;
-const OBS_GROUND_H = 48; // sits on ground
-const OBS_MID_W = 52; // wider floating block
-const OBS_MID_H = 52;
-const OBS_TOP_W = 64;
-const OBS_TOP_H = 64;
-const OBS_MID_Y_OFFSET = 160; // px above groundY  → groundY - 210
-const OBS_TOP_Y_OFFSET = 240; // px above groundY  → groundY - 260 (double jump reaches here)
+const DEFAULT_LIVES = 3;
+const MAX_LIVES = 5;
 
-type BgLayerDef = { key: string; parallax: number; depth: number };
-const BG_LAYER_DEFS: BgLayerDef[] = [
-  { key: "bg_sky", parallax: 0.0, depth: -5 },
-  { key: "bg_hills", parallax: 0.05, depth: -4 },
-  { key: "bg_treeline_1", parallax: 0.12, depth: -3 },
-  { key: "bg_treeline_2", parallax: 0.25, depth: -2 },
-  { key: "bg_tree", parallax: 0.4, depth: -1 },
-];
+const SLASH_COOLDOWN_MS = 350;
+const WAVE_COOLDOWN_MS = 4000;
+const WAVE_PROJECTILE_SPEED = 590;
+const NOVA_PASSIVE_RATE = 3.0; // charge/sec passively
 
-type DecoCategory = {
-  keys: string[]; // texture keys in this category (picked randomly)
-  parallax: number; // scroll factor
-  depth: number;
-  yMode: "sky" | "ground"; // where to place it vertically
-  minGap: number; // ms minimum between spawns in this category
-  maxGap: number;
-  allowOverlap?: boolean;
+const DROP_INTERVAL_MIN = 5500;
+const DROP_INTERVAL_MAX = 9200;
+
+type DropKind =
+  | "heart"
+  | "aegis"
+  | "star"
+  | "mana"
+  | "wind"
+  | "chrono"
+  | "coin";
+
+type ThreatSprite = Physics.Arcade.Sprite & {
+  __isObstacle?: boolean;
+  __hp?: number;
+  __maxHp?: number;
+  __scoreValue?: number;
+  __speedMult?: number;
+  __baseY?: number;
+  __bobAmp?: number;
+  __bobPhase?: number;
+  __shadow?: GameObjects.Ellipse;
+  __hpBg?: GameObjects.Rectangle;
+  __hpFill?: GameObjects.Rectangle;
 };
-const DECO_CATEGORIES: DecoCategory[] = [
-  {
-    // Clouds — can overlap each other, so minGap is just time-based
-    keys: ["cloud_1", "cloud_2", "cloud_3", "cloud_4", "cloud_5", "cloud_6"],
-    parallax: 0.07,
-    depth: -1.5,
-    yMode: "sky",
-    minGap: 800,
-    maxGap: 2000,
-    allowOverlap: true,
-  },
-  {
-    // Foreground trees — no overlap, wider gap
-    keys: ["large_tent", "small_tent"],
-    parallax: 0.8,
-    depth: -1,
-    yMode: "ground",
-    minGap: 4000,
-    maxGap: 6000,
-    allowOverlap: false,
-  },
-  {
-    // Mid-ground props (rocks, bushes) — no overlap
-    keys: ["tall_grass"],
-    parallax: 0.8,
-    depth: -0.8,
-    yMode: "ground",
-    minGap: 1500,
-    maxGap: 3500,
-    allowOverlap: true,
-  },
-];
 
-type ObstacleType = {
-  key: string; // base texture key (used for the create() call)
-  animKey?: string; // animation to play on spawn, if this obstacle animates
-  isFlipping?: boolean; // if true, randomly flip X on spawn for variety
-  width: number;
-  height: number;
-  scale: number; // optional visual scale factor (default 1)
-  getY: (groundY: number) => number;
-  weight: number; // relative chance (must sum however you like, we'll normalize)
+type PropSprite = GameObjects.Image & {
+  __shadow?: GameObjects.Ellipse;
 };
-const OBSTACLE_TYPES: ObstacleType[] = [
-  {
-    key: "enemy_ground_idle",
-    animKey: "enemy_ground_idle",
-    isFlipping: true,
-    width: OBS_W,
-    height: OBS_GROUND_H,
-    getY: (groundY) => groundY - OBS_GROUND_H / 4,
-    weight: 0.5,
-    scale: 3.5,
-  },
-  {
-    key: "enemy_mid_attack",
-    animKey: "enemy_mid_attack",
-    isFlipping: true,
-    width: OBS_MID_W,
-    height: OBS_MID_H,
-    getY: (groundY) => groundY - OBS_MID_Y_OFFSET,
-    weight: 0.3,
-    scale: 4,
-  },
-  {
-    key: "enemy_top_fly",
-    animKey: "enemy_top_fly",
-    width: OBS_TOP_W,
-    height: OBS_TOP_H,
-    getY: (groundY) => groundY - OBS_TOP_Y_OFFSET,
-    weight: 0.2,
-    scale: 3,
-  },
-];
 
-// Solid-colour stand-ins generated when a texture failed to load.
-type PlaceholderDef = {
-  key: string;
-  width: number;
-  height: number;
-  color: number;
+type DropSprite = Physics.Arcade.Sprite & {
+  __kind?: DropKind;
+  __baseY?: number;
+  __phase?: number;
+  __shadow?: GameObjects.Ellipse;
 };
-// prettier-ignore
-const PLACEHOLDER_TEXTURES: PlaceholderDef[] = [
-  { key: "ground_texture",    width: 1,         height: 1,            color: 0xffffff },
-  { key: "character",         width: PLAYER_W,  height: PLAYER_H,     color: 0xdfe8a6 },
-  { key: "enemy_ground_idle", width: OBS_W,     height: OBS_GROUND_H, color: 0xff4444 },
-  { key: "enemy_mid_attack",  width: OBS_MID_W, height: OBS_MID_H,    color: 0xff8800 }, // orange: different danger signal
-  { key: "enemy_top_fly",     width: OBS_TOP_W, height: OBS_TOP_H,    color: 0xffdd00 }, // yellow: highest threat
-];
 
-type AnimDef = {
-  key: string;
-  texture: string;
-  start: number;
-  end: number;
-  frameRate: number;
-  repeat: number; // -1 loops forever
+type WaveSprite = Physics.Arcade.Sprite & {
+  __hitSet?: Set<ThreatSprite>;
 };
-// prettier-ignore
-const ANIM_DEFS: AnimDef[] = [
-  { key: "run",                 texture: "character",           start: 20, end: 27, frameRate: 16, repeat: -1 },
-  { key: "jump",                texture: "character",           start: 30, end: 33, frameRate: 8,  repeat: 0 },
-  { key: "fall",                texture: "character",           start: 40, end: 44, frameRate: 8,  repeat: 0 },
-  { key: "dead",                texture: "character",           start: 60, end: 69, frameRate: 20, repeat: 0 },
-  { key: "enemy_ground_idle",   texture: "enemy_ground_idle",   start: 0,  end: 5,  frameRate: 12, repeat: -1 },
-  { key: "enemy_ground_attack", texture: "enemy_ground_attack", start: 0,  end: 5,  frameRate: 12, repeat: -1 },
-  { key: "enemy_ground_walk",   texture: "enemy_ground_walk",   start: 0,  end: 7,  frameRate: 16, repeat: -1 },
-  { key: "enemy_mid_attack",    texture: "enemy_mid_attack",    start: 0,  end: 5,  frameRate: 12, repeat: -1 },
-  { key: "enemy_top_fly",       texture: "enemy_top_fly",       start: 0,  end: 2,  frameRate: 6,  repeat: -1 },
-];
-
-// Scroll factor stored on the game object itself, read every frame in update().
-type Parallaxed<T> = T & { __parallax: number };
 
 export default class GameScene extends BaseScene {
+  private hero!: HeroDef;
   private player!: Types.Physics.Arcade.SpriteWithDynamicBody;
-  private groundSpriteTop!: GameObjects.TileSprite;
-  private groundSpriteFill!: GameObjects.TileSprite;
-  private ground!: Physics.Arcade.StaticGroup;
-  private obstacles!: Physics.Arcade.Group;
+  private playerShadow!: GameObjects.Ellipse;
+  private groundBody!: GameObjects.Rectangle;
 
-  private bgLayers: Parallaxed<GameObjects.TileSprite>[] = [];
-  private bgDecorations!: GameObjects.Group;
-  // Last decoration spawned per category, for the no-overlap guard.
-  private decoLastItem = new Map<DecoCategory, GameObjects.Image>();
+  private farPrimary!: GameObjects.TileSprite;
+  private farFade!: GameObjects.TileSprite;
+  private midPrimary!: GameObjects.TileSprite;
+  private midFade!: GameObjects.TileSprite;
+  private floorPrimary!: GameObjects.TileSprite;
+  private floorFade!: GameObjects.TileSprite;
+  private mistRect!: GameObjects.Rectangle;
 
+  private threats!: Physics.Arcade.Group;
+  private propsGroup!: GameObjects.Group;
+  private dropsGroup!: Physics.Arcade.Group;
+  private wavesGroup!: Physics.Arcade.Group;
+
+  private aegisOverlay!: GameObjects.Sprite;
+  private starOverlay!: GameObjects.Sprite;
+
+  // HUD elements
+  private heartIcons: GameObjects.Image[] = [];
+  private stageBadgeText!: GameObjects.Text;
+  private buffStatusText!: GameObjects.Text;
+  private scoreText!: GameObjects.Text;
+  private multiText!: GameObjects.Text;
+  private waveCooldownMask!: GameObjects.Rectangle;
+  private waveCooldownText!: GameObjects.Text;
+  private novaBarFill!: GameObjects.Rectangle;
+  private novaStatusText!: GameObjects.Text;
+  private slashBtnRect!: GameObjects.Rectangle;
+  private waveBtnRect!: GameObjects.Rectangle;
+  private novaBtnRect!: GameObjects.Rectangle;
+  private pauseOverlayGroup: GameObjects.GameObject[] = [];
+
+  // Run state
+  private groundY = 520;
   private scrollSpeed = SCROLL_SPEED_INITIAL;
   private score = 0;
+  private elapsedMs = 0;
+  private currentStageIndex = 0;
+  private lives = DEFAULT_LIVES;
   private isGameOver = false;
-  private isOnGround = false;
-  private jumpCount = 0; // 0 = grounded, 1 = first jump, 2 = second jump used
-  private isCrouching = false;
-  private groundY = 0;
+  private isPaused = false;
+  private gameOverTransitioned = false;
+  private isOnGround = true;
+  private jumpCount = 0;
 
-  private scoreText!: GameObjects.Text;
-  private obstacleTimer!: Time.TimerEvent;
-  private elapsedMs = 0; // played time; excludes time the tab was hidden
+  // Combat & Buff timers (tracked in elapsedMs so pause & chrono behave cleanly)
+  private slashCooldownEnd = 0;
+  private waveCooldownEnd = 0;
+  private novaCharge = 0;
+  private actionLockUntil = 0;
+  private hurtLockUntil = 0;
+  private landingUntil = 0;
+  private invulnUntil = 0;
+  private aegisActive = false;
+  private starUntil = 0;
+  private windUntil = 0;
+  private chronoUntil = 0;
+
+  private threatTimer?: Time.TimerEvent;
+  private propTimer?: Time.TimerEvent;
+  private dropTimer?: Time.TimerEvent;
 
   constructor() {
     super("Game");
@@ -192,406 +161,1334 @@ export default class GameScene extends BaseScene {
 
   create() {
     const { width, height } = this.scale;
-    this.isGameOver = false;
-    this.isOnGround = true; // player spawns standing on the ground
-    this.isCrouching = false;
-    this.jumpCount = 0;
-    this.score = 0;
-    this.scrollSpeed = SCROLL_SPEED_INITIAL;
-    this.groundY = height - GROUND_Y_OFFSET;
-    this.bgLayers = [];
-    this.decoLastItem.clear();
-    this.elapsedMs = 0;
+    const data = (this.scene.settings.data ?? {}) as { hero?: string };
+    const settings = Settings.load();
+    this.hero = getHeroDef(data.hero ?? settings.selectedHero);
 
-    this.ensureTextures();
-    this.ensureAnimations();
-    this.buildBackground(width, height);
-    this.buildGround(width, height);
+    // Reset all per-run state cleanly (Phaser reuses scene instances across visits)
+    this.groundY = height - GROUND_Y_OFFSET;
+    this.scrollSpeed = SCROLL_SPEED_INITIAL;
+    this.score = 0;
+    this.elapsedMs = 0;
+    this.currentStageIndex = 0;
+    this.lives = DEFAULT_LIVES;
+    this.isGameOver = false;
+    this.isPaused = false;
+    this.gameOverTransitioned = false;
+    this.isOnGround = true;
+    this.jumpCount = 0;
+
+    this.slashCooldownEnd = 0;
+    this.waveCooldownEnd = 0;
+    this.novaCharge = 25;
+    this.actionLockUntil = 0;
+    this.hurtLockUntil = 0;
+    this.landingUntil = 0;
+    this.invulnUntil = 0;
+    this.aegisActive = false;
+    this.starUntil = 0;
+    this.windUntil = 0;
+    this.chronoUntil = 0;
+    this.heartIcons = [];
+    this.pauseOverlayGroup = [];
+
+    this.physics.world.resume();
+    this.input.mouse?.disableContextMenu();
+
+    ensureHeroAnimations(this);
+    ensureStageAndVfxAnimations(this);
+
+    this.buildStageLayers(width);
+    this.buildGroundCollider(width);
     this.buildPlayer();
-    this.buildObstacleGroup();
-    this.buildDecorations();
-    this.buildScore(width);
-    this.scheduleObstacle();
-    this.scheduleDecoration();
+    this.buildGroups();
+    this.buildHud(width, height);
     this.setupInput();
 
-    this.applyContrast(Settings.load().contrast);
+    this.showStageBanner(STAGES[0]);
+    this.scheduleThreat();
+    this.scheduleProp();
+    this.scheduleDrop();
+
+    this.applyContrast(settings.contrast);
   }
 
-  // ── update ────────────────────────────────────────────────────────────────────
   update(_time: number, delta: number) {
-    if (this.isGameOver) return;
+    if (this.isGameOver || this.isPaused) return;
 
-    this.elapsedMs += delta;
-    this.scrollSpeed += SCROLL_ACCELERATION * (delta / 1000);
-    const dx = this.scrollSpeed * (delta / 1000); // px the world moves this frame
+    const dtSec = window.Math.min(delta, 50) / 1000;
+    const isChrono = this.chronoUntil > this.elapsedMs;
+    const worldScale = isChrono ? 0.65 : 1.0;
 
-    // Scroll parallax bg tile layers
-    for (const layer of this.bgLayers) {
-      layer.tilePositionX += dx * layer.__parallax;
-    }
+    this.elapsedMs += dtSec * 1000;
 
-    // Scroll the ground left
-    this.groundSpriteTop.tilePositionX += dx;
-    this.groundSpriteFill.tilePositionX += dx;
+    const stage = STAGES[this.currentStageIndex];
+    const targetCap = MAX_BASE_SCROLL_SPEED + stage.speedBonus;
+    this.scrollSpeed = window.Math.min(
+      targetCap,
+      this.scrollSpeed + SCROLL_ACCELERATION * dtSec,
+    );
 
-    // Scroll all obstacles left
-    this.obstacles.getChildren().forEach((obj) => {
-      const obs = obj as Physics.Arcade.Sprite;
-      obs.x -= dx;
-      if (obs.x < -obs.width) obs.destroy();
+    const dx = this.scrollSpeed * worldScale * dtSec;
+
+    // 1. Parallax backgrounds & 1.0x flattened floors
+    this.farPrimary.tilePositionX += dx * 0.16;
+    this.farFade.tilePositionX += dx * 0.16;
+    this.midPrimary.tilePositionX += dx * 0.4;
+    this.midFade.tilePositionX += dx * 0.4;
+    this.floorPrimary.tilePositionX += dx;
+    this.floorFade.tilePositionX += dx;
+
+    // 2. Props locked strictly at 1.0x floor speed
+    this.propsGroup.getChildren().forEach((obj) => {
+      const prop = obj as PropSprite;
+      prop.x -= dx;
+      if (prop.__shadow) {
+        prop.__shadow.x = prop.x;
+      }
+      if (prop.x < -prop.displayWidth) {
+        prop.__shadow?.destroy();
+        prop.destroy();
+      }
     });
 
-    // Scroll bg decorations (clouds, trees) at their own parallax factor
-    this.bgDecorations.getChildren().forEach((obj) => {
-      const dec = obj as Parallaxed<GameObjects.Image>;
-      dec.x -= dx * dec.__parallax;
-      if (dec.x < -dec.width) dec.destroy();
+    // 3. Enemies & indestructible obstacles
+    this.threats.getChildren().forEach((obj) => {
+      const threat = obj as ThreatSprite;
+      const mult = threat.__speedMult ?? 1.0;
+      threat.x -= dx * mult;
+
+      if (threat.__bobAmp && threat.__bobAmp > 0 && threat.__baseY !== undefined) {
+        const phase = (threat.__bobPhase ?? 0) + this.elapsedMs * 0.0045;
+        threat.y = threat.__baseY + window.Math.sin(phase) * threat.__bobAmp;
+      }
+
+      if (threat.__shadow) {
+        threat.__shadow.x = threat.x;
+      }
+      if (threat.__hpBg && threat.__hpFill) {
+        threat.__hpBg.setPosition(threat.x, threat.y - threat.displayHeight * 0.52);
+        threat.__hpFill.setPosition(
+          threat.x - 18,
+          threat.y - threat.displayHeight * 0.52,
+        );
+      }
+
+      if (threat.x < -threat.displayWidth) {
+        this.destroyThreatExtras(threat);
+        threat.destroy();
+      }
     });
 
-    // Ground contact — reset jump count when landing
+    // 4. Mid-game drops (1.0x floor speed + gentle vertical bob)
+    this.dropsGroup.getChildren().forEach((obj) => {
+      const drop = obj as DropSprite;
+      drop.x -= dx;
+      if (drop.__baseY !== undefined) {
+        const p = (drop.__phase ?? 0) + this.elapsedMs * 0.005;
+        drop.y = drop.__baseY + window.Math.sin(p) * 7;
+      }
+      if (drop.__shadow) {
+        drop.__shadow.x = drop.x;
+      }
+      if (drop.x < -64) {
+        drop.__shadow?.destroy();
+        drop.destroy();
+      }
+    });
+
+    // 5. Crescent Wave projectiles (+X piercing)
+    this.wavesGroup.getChildren().forEach((obj) => {
+      const wave = obj as WaveSprite;
+      if (wave.x > this.scale.width + 80) {
+        wave.destroy();
+      }
+    });
+
+    // 6. Player landing edge detection & velocity-driven animations
     const onGround =
       (this.player.body.blocked.down || this.player.body.touching.down) &&
       this.player.body.velocity.y >= 0;
 
     if (onGround && !this.isOnGround) {
       this.jumpCount = 0;
-      if (!this.isCrouching) this.standUp();
+      this.landingUntil = this.elapsedMs + 130;
       this.playSfx("sfx_land");
-      this.player.play("run");
     }
     this.isOnGround = onGround;
 
-    // Score
-    this.score += dx / 10;
-    this.scoreText.setText(`${Math.FloorTo(this.score)}`);
-  }
+    this.updatePlayerAnimation(onGround);
+    this.updatePlayerShadowsAndAuras();
 
-  // Textures and animations are global to the game, so only the first run
-  // creates them.
-  private ensureTextures() {
-    for (const { key, width, height, color } of PLACEHOLDER_TEXTURES) {
-      if (this.textures.exists(key)) continue;
-      const gfx = this.make.graphics({ x: 0, y: 0 }, false);
-      gfx.fillStyle(color);
-      gfx.fillRect(0, 0, width, height);
-      gfx.generateTexture(key, width, height);
-      gfx.destroy();
-    }
-  }
+    // 7. Score (keeps full un-slowed pace even under Chrono!) + Stage transitions
+    const scoreMult = this.windUntil > this.elapsedMs ? 2 : 1;
+    const baseScoreDx = this.scrollSpeed * dtSec;
+    this.score += (baseScoreDx / 10) * scoreMult;
+    this.scoreText.setText(`${PhaserMath.FloorTo(this.score)}`);
 
-  private ensureAnimations() {
-    for (const { key, texture, start, end, frameRate, repeat } of ANIM_DEFS) {
-      if (this.anims.exists(key)) continue;
-      this.anims.create({
-        key,
-        frames: this.anims.generateFrameNumbers(texture, { start, end }),
-        frameRate,
-        repeat,
-      });
-    }
-  }
-
-  private buildBackground(width: number, height: number) {
-    const TEX_H = 346;
-    const scaleY = height / TEX_H;
-
-    // ── Sky: full-bleed stretched TileSprite ──────────────────────────────────
-    const skyDef = BG_LAYER_DEFS[0];
-    const skyLayer = this.add
-      .tileSprite(width / 2, height / 2, width, height, skyDef.key)
-      .setOrigin(0.5, 0.5)
-      .setTileScale(1, scaleY)
-      .setDepth(skyDef.depth);
-    this.bgLayers.push(
-      Object.assign(skyLayer, { __parallax: skyDef.parallax }),
-    );
-
-    // ── Layers 2–5: anchored to bottom ───────────────────────────────────────
-    for (const def of BG_LAYER_DEFS.slice(1)) {
-      const layer = this.add
-        .tileSprite(width / 2, height, width, TEX_H, def.key)
-        .setOrigin(0.5, 1)
-        .setDepth(def.depth);
-      this.bgLayers.push(Object.assign(layer, { __parallax: def.parallax }));
-    }
-  }
-
-  private buildDecorations() {
-    this.bgDecorations = this.add.group();
-  }
-
-  private scheduleDecoration() {
-    for (const cat of DECO_CATEGORIES) {
-      this.scheduleCategorySpawn(cat);
-    }
-  }
-
-  private scheduleCategorySpawn(cat: DecoCategory) {
-    const delay = Math.Between(cat.minGap, cat.maxGap);
-    this.time.delayedCall(delay, () => {
-      if (!this.isGameOver) {
-        this.spawnDecoration(cat);
-        this.scheduleCategorySpawn(cat); // reschedule
-      }
-    });
-  }
-
-  private spawnDecoration(cat: DecoCategory) {
-    const { width } = this.scale;
-
-    // Overlap guard — skip this spawn if the previous item hasn't cleared
-    // the right edge of the screen yet. Rescheduling handles the retry.
-    const lastItem = this.decoLastItem.get(cat);
-    if (!cat.allowOverlap && lastItem?.active) {
-      const lastRight = lastItem.x + lastItem.width;
-      if (lastRight > width) return; // still on screen, skip
+    const nextStageIdx = getStageIndexForScore(this.score);
+    if (nextStageIdx > this.currentStageIndex) {
+      this.transitionToStage(nextStageIdx);
     }
 
-    const texKey = cat.keys[Math.Between(0, cat.keys.length - 1)];
-    const src = this.textures.get(texKey).getSourceImage() as HTMLImageElement;
-
-    let y: number;
-    if (cat.yMode === "sky") {
-      y = Math.Between(50, this.groundY - 280);
-    } else {
-      y = this.groundY - src.height;
+    // 8. Passive Overdrive Nova charge + live HUD refresh
+    if (this.novaCharge < 100) {
+      this.novaCharge = window.Math.min(
+        100,
+        this.novaCharge + NOVA_PASSIVE_RATE * dtSec,
+      );
     }
-
-    const dec = this.add
-      .image(width + src.width, y, texKey)
-      .setOrigin(0, 0)
-      .setDepth(cat.depth);
-
-    this.bgDecorations.add(Object.assign(dec, { __parallax: cat.parallax }));
-    this.decoLastItem.set(cat, dec);
+    this.refreshSkillAndBuffHud();
   }
 
-  private buildGround(width: number, _height: number) {
-    this.groundSpriteTop = this.add
-      .tileSprite(
-        width / 2,
-        this.groundY + GROUND_H / 2,
-        width,
-        GROUND_H,
-        "ground_texture",
-        1,
-      )
+  private buildStageLayers(width: number) {
+    const initial = STAGES[0];
+    const cx = width / 2;
+    const skyH = this.groundY; // 520
+
+    this.farPrimary = this.add
+      .tileSprite(cx, skyH / 2, width, skyH, initial.farBg)
+      .setDepth(-5);
+    this.farFade = this.add
+      .tileSprite(cx, skyH / 2, width, skyH, initial.farBg)
+      .setDepth(-4.9)
+      .setAlpha(0);
+
+    this.midPrimary = this.add
+      .tileSprite(cx, skyH / 2, width, skyH, initial.midBg)
+      .setDepth(-3);
+    this.midFade = this.add
+      .tileSprite(cx, skyH / 2, width, skyH, initial.midBg)
+      .setDepth(-2.9)
+      .setAlpha(0);
+
+    // Subtle atmospheric horizon band so foreground props & floor settle smoothly
+    this.mistRect = this.add
+      .rectangle(cx, this.groundY - 18, width, 42, initial.mistColor, initial.mistAlpha)
+      .setDepth(-1);
+
+    // Flattened 256x92 floor strip: top 12px rim above groundY, 80px solid earth filling 520..600
+    const floorCenterY = this.groundY - 12 + 46;
+    this.floorPrimary = this.add
+      .tileSprite(cx, floorCenterY, width, 92, initial.floor)
       .setDepth(1);
+    this.floorFade = this.add
+      .tileSprite(cx, floorCenterY, width, 92, initial.floor)
+      .setDepth(1.05)
+      .setAlpha(0);
+  }
 
-    this.groundSpriteFill = this.add
-      .tileSprite(
-        width / 2,
-        this.groundY + GROUND_H + GROUND_H / 2,
-        width,
-        GROUND_H,
-        "ground_texture",
-        19,
-      )
-      .setDepth(1);
-
-    this.ground = this.physics.add.staticGroup();
-    const groundImg = this.ground.create(
-      width / 2,
-      this.groundY + GROUND_H / 2,
-      "ground_texture",
-    ) as Physics.Arcade.Image;
-    groundImg.setVisible(false);
-    groundImg.setDisplaySize(width * 3, GROUND_H);
-    groundImg.refreshBody();
+  private buildGroundCollider(width: number) {
+    // Solid collider top sits strictly at groundY + 2 = 522 so hero feet (y_tex = 62) stay planted
+    this.groundBody = this.add
+      .rectangle(width / 2, this.groundY + 22, width * 2, 40, 0x000000, 0)
+      .setDepth(-10);
+    this.physics.add.existing(this.groundBody, true);
   }
 
   private buildPlayer() {
-    const playerY = this.groundY - PLAYER_H / 2;
+    const scale = PLAYER_DISPLAY_SIZE / 64; // 1.4375
+    const spawnY = this.groundY + 2 - 30 * scale;
+
+    this.playerShadow = this.add
+      .ellipse(PLAYER_X_OFFSET, this.groundY + 3, 44, 11, 0x080a12, 0.48)
+      .setDepth(1.6);
 
     this.player = this.physics.add.sprite(
       PLAYER_X_OFFSET,
-      playerY,
-      "character",
+      spawnY,
+      this.hero.texture,
+      0,
     );
-    this.player.setFlipX(true);
-    this.player.play("run");
+    this.player.setDisplaySize(PLAYER_DISPLAY_SIZE, PLAYER_DISPLAY_SIZE);
     this.player.setGravityY(GRAVITY);
     this.player.setCollideWorldBounds(true);
-    this.player.setDepth(2);
+    this.player.setDepth(3);
 
-    // Physics body matches standing height by default
-    this.player.body.setSize(PLAYER_W, PLAYER_H);
+    // Resize physics body in unscaled 64x64 texture space so bottom aligns to feet at y_tex = 62
+    const unscaledW = 34 / scale;
+    const unscaledH = 56 / scale;
+    this.player.body.setSize(unscaledW, unscaledH);
+    this.player.body.setOffset((64 - unscaledW) / 2, 62 - unscaledH);
 
-    this.physics.add.collider(this.player, this.ground);
+    this.player.play(`${this.hero.id}_run`);
+
+    this.physics.add.collider(this.player, this.groundBody);
+
+    // Barrier & Star aura VFX sprites attached seamlessly around player center
+    this.aegisOverlay = this.add
+      .sprite(PLAYER_X_OFFSET, spawnY, "vfx_aegis_ring", 0)
+      .setDisplaySize(116, 116)
+      .setDepth(3.5)
+      .setVisible(false);
+
+    this.starOverlay = this.add
+      .sprite(PLAYER_X_OFFSET, spawnY, "vfx_nova_aura", 0)
+      .setDisplaySize(124, 124)
+      .setDepth(3.6)
+      .setVisible(false);
   }
 
-  private buildObstacleGroup() {
-    this.obstacles = this.physics.add.group({
-      classType: Physics.Arcade.Sprite, // 👈 needed so obs.play() works
+  private buildGroups() {
+    this.propsGroup = this.add.group();
+    this.threats = this.physics.add.group({ classType: Physics.Arcade.Sprite });
+    this.dropsGroup = this.physics.add.group({ classType: Physics.Arcade.Sprite });
+    this.wavesGroup = this.physics.add.group({ classType: Physics.Arcade.Sprite });
+
+    this.physics.add.overlap(this.player, this.threats, (_p, obj) => {
+      this.handleThreatOverlap(obj as ThreatSprite);
     });
 
-    this.physics.add.overlap(this.player, this.obstacles, () => {
-      this.triggerGameOver();
+    this.physics.add.overlap(this.player, this.dropsGroup, (_p, obj) => {
+      this.collectDrop(obj as DropSprite);
+    });
+
+    this.physics.add.overlap(this.wavesGroup, this.threats, (wObj, tObj) => {
+      this.handleWaveHitThreat(wObj as WaveSprite, tObj as ThreatSprite);
     });
   }
 
-  private buildScore(width: number) {
+  private buildHud(width: number, height: number) {
+    // ── Top-left: Lives (max 5 hearts) + Stage badge + Buff line ──────────────
+    for (let i = 0; i < MAX_LIVES; i++) {
+      const heart = this.add
+        .image(28 + i * 32, 26, i < this.lives ? "hud_heart_full" : "hud_heart_empty")
+        .setDisplaySize(28, 28)
+        .setDepth(12);
+      this.heartIcons.push(heart);
+    }
+
+    const initStage = STAGES[0];
+    this.stageBadgeText = this.add
+      .text(
+        18,
+        50,
+        `${t("hud.stagePrefix")} ${initStage.index} · ${t(initStage.nameKey)}`,
+        {
+          fontSize: "13px",
+          color: "#e2e8f0",
+          fontFamily: "Black Ops One",
+          stroke: "#090d16",
+          strokeThickness: 4,
+        },
+      )
+      .setOrigin(0, 0)
+      .setDepth(12);
+
+    this.buffStatusText = this.add
+      .text(18, 70, "", {
+        fontSize: "12px",
+        color: "#fde047",
+        fontFamily: "Black Ops One",
+        stroke: "#090d16",
+        strokeThickness: 3,
+      })
+      .setOrigin(0, 0)
+      .setDepth(12);
+
+    // ── Top-right: Score + Multiplier + Pause button ──────────────────────────
     this.scoreText = this.add
-      .text(width - 20, 20, "0", {
-        fontSize: "28px",
+      .text(width - 66, 18, "0", {
+        fontSize: "30px",
+        color: "#ffffff",
+        fontFamily: "Black Ops One",
+        stroke: "#090d16",
+        strokeThickness: 5,
+      })
+      .setOrigin(1, 0)
+      .setDepth(12);
+
+    this.multiText = this.add
+      .text(width - 66, 52, "2x", {
+        fontSize: "14px",
+        color: "#4ade80",
+        fontFamily: "Black Ops One",
+        stroke: "#090d16",
+        strokeThickness: 3,
+      })
+      .setOrigin(1, 0)
+      .setDepth(12)
+      .setVisible(false);
+
+    const pauseBg = this.add
+      .rectangle(width - 34, 34, 36, 36, 0x0f172a, 0.85)
+      .setStrokeStyle(2, 0x475569)
+      .setDepth(12)
+      .setInteractive({ useHandCursor: true });
+
+    this.add
+      .text(width - 34, 34, "||", {
+        fontSize: "15px",
         color: "#ffffff",
         fontFamily: "Black Ops One",
       })
-      .setOrigin(1, 0)
-      .setDepth(10);
+      .setOrigin(0.5)
+      .setDepth(13);
+
+    pauseBg.on("pointerover", () => pauseBg.setStrokeStyle(2, 0xf26500));
+    pauseBg.on("pointerout", () => pauseBg.setStrokeStyle(2, 0x475569));
+    pauseBg.on("pointerup", () => this.togglePause());
+
+    // ── Bottom-right skill tray (sits cleanly inside 80px solid floor band) ──
+    const btnY = height - 42; // 558
+    const xs = [width - 178, width - 110, width - 42];
+
+    // 1. Melee Slash [J]
+    this.slashBtnRect = this.add
+      .rectangle(xs[0], btnY, 54, 54, 0x0f172a, 0.88)
+      .setStrokeStyle(2, this.hero.accentHex)
+      .setDepth(12)
+      .setInteractive({ useHandCursor: true });
+    this.add.image(xs[0], btnY - 3, "hud_skill_slash").setDisplaySize(38, 38).setDepth(13);
+    this.add
+      .text(xs[0], btnY + 19, "[J]", {
+        fontSize: "10px",
+        color: "#cbd5e1",
+        fontFamily: "Black Ops One",
+      })
+      .setOrigin(0.5)
+      .setDepth(14);
+    this.slashBtnRect.on("pointerdown", () => this.trySlash());
+
+    // 2. Crescent Wave [K]
+    this.waveBtnRect = this.add
+      .rectangle(xs[1], btnY, 54, 54, 0x0f172a, 0.88)
+      .setStrokeStyle(2, 0x38bdf8)
+      .setDepth(12)
+      .setInteractive({ useHandCursor: true });
+    this.add.image(xs[1], btnY - 3, "hud_skill_wave").setDisplaySize(38, 38).setDepth(13);
+    this.waveCooldownMask = this.add
+      .rectangle(xs[1], btnY + 27, 50, 0, 0x020617, 0.72)
+      .setOrigin(0.5, 1)
+      .setDepth(13.5);
+    this.waveCooldownText = this.add
+      .text(xs[1], btnY - 4, "", {
+        fontSize: "14px",
+        color: "#ffffff",
+        fontFamily: "Black Ops One",
+        stroke: "#020617",
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(14);
+    this.add
+      .text(xs[1], btnY + 19, "[K]", {
+        fontSize: "10px",
+        color: "#cbd5e1",
+        fontFamily: "Black Ops One",
+      })
+      .setOrigin(0.5)
+      .setDepth(14);
+    this.waveBtnRect.on("pointerdown", () => this.tryWave());
+
+    // 3. Overdrive Nova [L]
+    this.novaBtnRect = this.add
+      .rectangle(xs[2], btnY, 54, 54, 0x0f172a, 0.88)
+      .setStrokeStyle(2, 0x64748b)
+      .setDepth(12)
+      .setInteractive({ useHandCursor: true });
+    this.add.image(xs[2], btnY - 4, "hud_skill_nova").setDisplaySize(36, 36).setDepth(13);
+    this.add
+      .rectangle(xs[2] - 22, btnY + 20, 44, 5, 0x1e293b)
+      .setOrigin(0, 0.5)
+      .setDepth(13.5);
+    this.novaBarFill = this.add
+      .rectangle(xs[2] - 22, btnY + 20, 11, 5, 0xfacc15)
+      .setOrigin(0, 0.5)
+      .setDepth(14);
+    this.novaStatusText = this.add
+      .text(xs[2], btnY + 11, "25%", {
+        fontSize: "9px",
+        color: "#fde047",
+        fontFamily: "Black Ops One",
+        stroke: "#020617",
+        strokeThickness: 2,
+      })
+      .setOrigin(0.5)
+      .setDepth(14);
+    this.novaBtnRect.on("pointerdown", () => this.tryNova());
+
+    // Hero badge bottom-left above footer margin
+    this.add
+      .text(18, height - 24, `${t(this.hero.nameKey)} · ${t(this.hero.titleKey)}`, {
+        fontSize: "12px",
+        color: this.hero.accentColor,
+        fontFamily: "Black Ops One",
+        stroke: "#090d16",
+        strokeThickness: 4,
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(12);
   }
 
-  private scheduleObstacle() {
-    const progress = Math.Clamp(this.score / DIFFICULTY_SCORE_SCALE, 0, 1);
-    const intervalMin = Math.Linear(
+  private refreshHeartsHud() {
+    for (let i = 0; i < MAX_LIVES; i++) {
+      const icon = this.heartIcons[i];
+      if (!icon) continue;
+      icon.setTexture(i < this.lives ? "hud_heart_full" : "hud_heart_empty");
+    }
+  }
+
+  private refreshSkillAndBuffHud() {
+    // Slash feedback
+    const slashReady = this.elapsedMs >= this.slashCooldownEnd;
+    this.slashBtnRect.setAlpha(slashReady ? 1 : 0.55);
+
+    // Crescent Wave cooldown bar
+    const waveRem = window.Math.max(0, this.waveCooldownEnd - this.elapsedMs);
+    if (waveRem > 0) {
+      const ratio = PhaserMath.Clamp(waveRem / WAVE_COOLDOWN_MS, 0, 1);
+      this.waveCooldownMask.height = 50 * ratio;
+      this.waveCooldownText.setText(`${(waveRem / 1000).toFixed(1)}`);
+      this.waveBtnRect.setStrokeStyle(2, 0x475569);
+    } else {
+      this.waveCooldownMask.height = 0;
+      this.waveCooldownText.setText("");
+      this.waveBtnRect.setStrokeStyle(2, 0x38bdf8);
+    }
+
+    // Overdrive Nova gauge
+    const pct = PhaserMath.Clamp(this.novaCharge / 100, 0, 1);
+    this.novaBarFill.width = 44 * pct;
+    const novaReady = this.novaCharge >= 100;
+    this.novaBarFill.setFillStyle(novaReady ? 0x4ade80 : 0xfacc15);
+    this.novaBtnRect.setStrokeStyle(2, novaReady ? 0xfacc15 : 0x475569);
+    this.novaStatusText.setText(novaReady ? `${t("hud.ready")} [L]` : `${window.Math.floor(this.novaCharge)}%`);
+    this.novaStatusText.setColor(novaReady ? "#4ade80" : "#fde047");
+
+    // Buff pills
+    const buffs: string[] = [];
+    if (this.aegisActive) buffs.push("AEGIS");
+    const starSec = (this.starUntil - this.elapsedMs) / 1000;
+    if (starSec > 0) buffs.push(`STAR ${starSec.toFixed(1)}s`);
+    const windSec = (this.windUntil - this.elapsedMs) / 1000;
+    if (windSec > 0) buffs.push(`WIND 2x ${windSec.toFixed(1)}s`);
+    const chronoSec = (this.chronoUntil - this.elapsedMs) / 1000;
+    if (chronoSec > 0) buffs.push(`SLOW ${chronoSec.toFixed(1)}s`);
+
+    this.buffStatusText.setText(buffs.join("  ·  "));
+    this.multiText.setVisible(windSec > 0);
+  }
+
+  private transitionToStage(newIndex: number) {
+    this.currentStageIndex = newIndex;
+    const nextStage = STAGES[newIndex];
+
+    this.stageBadgeText.setText(
+      `${t("hud.stagePrefix")} ${nextStage.index} · ${t(nextStage.nameKey)}`,
+    );
+
+    // Prepare fade layers with next biome and crossfade cleanly over 1.2s
+    this.farFade.setTexture(nextStage.farBg).setAlpha(0);
+    this.midFade.setTexture(nextStage.midBg).setAlpha(0);
+    this.floorFade.setTexture(nextStage.floor).setAlpha(0);
+
+    this.tweens.add({
+      targets: [this.farFade, this.midFade, this.floorFade],
+      alpha: 1,
+      duration: 1200,
+      ease: "Sine.easeInOut",
+      onComplete: () => {
+        if (!this.scene.isActive()) return;
+        this.farPrimary.setTexture(nextStage.farBg);
+        this.midPrimary.setTexture(nextStage.midBg);
+        this.floorPrimary.setTexture(nextStage.floor);
+        this.farFade.setAlpha(0);
+        this.midFade.setAlpha(0);
+        this.floorFade.setAlpha(0);
+      },
+    });
+
+    this.mistRect.setFillStyle(nextStage.mistColor, nextStage.mistAlpha);
+    playSynthSfx("stageUp");
+    this.showStageBanner(nextStage);
+  }
+
+  private showStageBanner(stage: StageDef) {
+    const cx = this.scale.width / 2;
+    const banner = this.add
+      .text(cx, 126, `${t("stage.banner")} ${stage.index} — ${t(stage.nameKey)}`, {
+        fontSize: "24px",
+        color: "#fde68a",
+        fontFamily: "Black Ops One",
+        stroke: "#090d16",
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setDepth(15)
+      .setAlpha(0);
+
+    this.tweens.add({
+      targets: banner,
+      alpha: 1,
+      y: 114,
+      duration: 320,
+      ease: "Back.easeOut",
+      onComplete: () => {
+        this.time.delayedCall(1500, () => {
+          if (!banner.active) return;
+          this.tweens.add({
+            targets: banner,
+            alpha: 0,
+            y: 98,
+            duration: 380,
+            onComplete: () => banner.destroy(),
+          });
+        });
+      },
+    });
+  }
+
+  private showFloatingToast(x: number, y: number, label: string, color: string) {
+    const toast = this.add
+      .text(x, y, label, {
+        fontSize: "14px",
+        color,
+        fontFamily: "Black Ops One",
+        stroke: "#090d16",
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(14);
+
+    this.tweens.add({
+      targets: toast,
+      y: y - 42,
+      alpha: 0,
+      duration: 850,
+      ease: "Cubic.easeOut",
+      onComplete: () => toast.destroy(),
+    });
+  }
+
+  private updatePlayerAnimation(onGround: boolean) {
+    if (this.elapsedMs < this.hurtLockUntil) return;
+    if (this.elapsedMs < this.actionLockUntil) return;
+
+    const currentKey = this.player.anims.currentAnim?.key;
+    const prefix = this.hero.id;
+
+    if (!onGround) {
+      const vy = this.player.body.velocity.y;
+      if (vy < -280) {
+        if (currentKey !== `${prefix}_jump_start` && currentKey !== `${prefix}_jump_rise`) {
+          this.player.play(`${prefix}_jump_start`);
+        }
+      } else if (vy <= 30) {
+        if (currentKey !== `${prefix}_jump_rise`) {
+          this.player.play(`${prefix}_jump_rise`);
+        }
+      } else {
+        if (currentKey !== `${prefix}_fall`) {
+          this.player.play(`${prefix}_fall`);
+        }
+      }
+      return;
+    }
+
+    if (this.elapsedMs < this.landingUntil) {
+      if (currentKey !== `${prefix}_land`) {
+        this.player.play(`${prefix}_land`);
+      }
+      return;
+    }
+
+    if (currentKey !== `${prefix}_run`) {
+      this.player.play(`${prefix}_run`);
+    }
+  }
+
+  private updatePlayerShadowsAndAuras() {
+    // Dynamic ground contact shadow shrinks/fades with player altitude
+    const groundRestY = this.groundY + 2 - 30 * (PLAYER_DISPLAY_SIZE / 64);
+    const heightAbove = window.Math.max(0, groundRestY - this.player.y);
+    const sRatio = PhaserMath.Clamp(1 - heightAbove / 280, 0.35, 1);
+    this.playerShadow.setPosition(this.player.x, this.groundY + 3);
+    this.playerShadow.setScale(sRatio, sRatio);
+    this.playerShadow.setAlpha(0.48 * sRatio);
+
+    // Invulnerability blink
+    if (this.elapsedMs < this.invulnUntil && this.starUntil <= this.elapsedMs) {
+      const blink = window.Math.floor(this.elapsedMs / 80) % 2 === 0;
+      this.player.setAlpha(blink ? 0.45 : 1);
+    } else {
+      this.player.setAlpha(1);
+    }
+
+    // Active barrier / star aura loops
+    this.aegisOverlay.setPosition(this.player.x, this.player.y);
+    if (this.aegisActive) {
+      if (!this.aegisOverlay.visible) {
+        this.aegisOverlay.setVisible(true).play("vfx_aegis_ring");
+      }
+    } else if (this.aegisOverlay.visible) {
+      this.aegisOverlay.stop().setVisible(false);
+    }
+
+    this.starOverlay.setPosition(this.player.x, this.player.y);
+    if (this.starUntil > this.elapsedMs) {
+      if (!this.starOverlay.visible) {
+        this.starOverlay.setVisible(true).play("vfx_nova_aura");
+      }
+    } else if (this.starOverlay.visible) {
+      this.starOverlay.stop().setVisible(false);
+    }
+  }
+
+  // ── Spawners ─────────────────────────────────────────────────────────────────
+
+  private scheduleThreat() {
+    const progress = PhaserMath.Clamp(this.score / DIFFICULTY_SCORE_SCALE, 0, 1);
+    const minMs = PhaserMath.Linear(
       OBSTACLE_INTERVAL_MIN,
       OBSTACLE_INTERVAL_MIN_FLOOR,
       progress,
     );
-    const intervalMax = Math.Linear(
+    const maxMs = PhaserMath.Linear(
       OBSTACLE_INTERVAL_MAX,
       OBSTACLE_INTERVAL_MAX_FLOOR,
       progress,
     );
+    const chronoBoost = this.chronoUntil > this.elapsedMs ? 1.35 : 1.0;
+    const delay = PhaserMath.Between(minMs, maxMs) * chronoBoost;
 
-    const delay = Math.Between(intervalMin, intervalMax);
-    this.obstacleTimer = this.time.delayedCall(delay, () => {
-      if (!this.isGameOver) {
-        this.spawnObstacle();
-        this.scheduleObstacle();
-      }
+    this.threatTimer = this.time.delayedCall(delay, () => {
+      if (this.isGameOver) return;
+      if (!this.isPaused) this.spawnThreat();
+      this.scheduleThreat();
     });
   }
 
-  private spawnObstacle() {
-    const { width } = this.scale;
-
-    // Weighted random: 50% ground, 30% mid, 20% top
+  private spawnThreat() {
+    const stage = STAGES[this.currentStageIndex];
     const roll = window.Math.random();
-    let cumulative = 0;
-    let type = OBSTACLE_TYPES[OBSTACLE_TYPES.length - 1]; // fallback
 
-    for (const t of OBSTACLE_TYPES) {
-      cumulative += t.weight;
-      if (roll < cumulative) {
-        type = t;
-        break;
-      }
+    if (roll < 0.22) {
+      this.spawnStageObstacle(stage);
+    } else if (roll < 0.58) {
+      this.spawnEnemy(stage, stage.groundEnemy, true);
+    } else if (roll < 0.82) {
+      this.spawnEnemy(stage, stage.midEnemy, false);
+    } else {
+      this.spawnEnemy(stage, stage.highEnemy, false);
     }
+  }
 
-    const obs = this.obstacles.create(
-      width + type.width,
-      type.getY(this.groundY),
-      type.key,
-    ) as Physics.Arcade.Sprite;
+  private spawnStageObstacle(stage: StageDef) {
+    const obsCfg = stage.obstacle;
+    const scale = obsCfg.displaySize / 64;
+    const spawnX = this.scale.width + obsCfg.displaySize;
+    const spawnY = this.groundY + 2 - 30 * scale;
 
+    const obs = this.threats.create(
+      spawnX,
+      spawnY,
+      obsCfg.texture,
+    ) as ThreatSprite;
     obs.setImmovable(true);
-    obs.setFlipX(type.isFlipping ?? false);
-    obs.setDepth(2);
-    obs.setDisplaySize(type.width * type.scale, type.height * type.scale);
-    obs.setOrigin(0.5);
+    obs.setDepth(2.4);
+    obs.setDisplaySize(obsCfg.displaySize, obsCfg.displaySize);
+    obs.setTint(stage.tintColor);
 
     if (obs.body) {
       const body = obs.body as Physics.Arcade.Body;
       body.allowGravity = false;
-      body.setSize(type.width / obs.scaleX, type.height / obs.scaleY);
+      const uw = obsCfg.hitboxW / obs.scaleX;
+      const uh = obsCfg.hitboxH / obs.scaleY;
+      body.setSize(uw, uh);
+      body.setOffset((64 - uw) / 2, 62 - uh);
     }
 
-    if (type.animKey && this.anims.exists(type.animKey)) {
-      obs.play(type.animKey);
+    obs.__isObstacle = true;
+    obs.__hp = 999;
+    obs.__maxHp = 999;
+    obs.__speedMult = 1.0; // strictly locked to floor!
+    obs.__shadow = this.add
+      .ellipse(spawnX, this.groundY + 3, 46, 11, 0x080a12, 0.44)
+      .setDepth(1.5);
+  }
+
+  private spawnEnemy(
+    stage: StageDef,
+    cfg: EnemyTierConfig,
+    isGrounded: boolean,
+  ) {
+    const scale = cfg.displaySize / 64;
+    const spawnX = this.scale.width + cfg.displaySize;
+    const spawnY = isGrounded
+      ? this.groundY + 2 - 30 * scale
+      : this.groundY - cfg.yOffset;
+
+    const enemy = this.threats.create(
+      spawnX,
+      spawnY,
+      cfg.texture,
+      0,
+    ) as ThreatSprite;
+    enemy.setImmovable(true);
+    enemy.setDepth(2.6);
+    enemy.setDisplaySize(cfg.displaySize, cfg.displaySize);
+    enemy.setTint(stage.tintColor);
+
+    if (enemy.body) {
+      const body = enemy.body as Physics.Arcade.Body;
+      body.allowGravity = false;
+      const uw = cfg.hitboxW / enemy.scaleX;
+      const uh = cfg.hitboxH / enemy.scaleY;
+      body.setSize(uw, uh);
+      body.setOffset(
+        (64 - uw) / 2,
+        isGrounded ? 62 - uh : (64 - uh) / 2,
+      );
+    }
+
+    enemy.__isObstacle = false;
+    enemy.__hp = cfg.hp;
+    enemy.__maxHp = cfg.hp;
+    enemy.__scoreValue = cfg.score;
+    enemy.__speedMult = cfg.speedMult;
+    enemy.__baseY = spawnY;
+    enemy.__bobAmp = cfg.bobAmp;
+    enemy.__bobPhase = window.Math.random() * 6.28;
+    enemy.__shadow = this.add
+      .ellipse(
+        spawnX,
+        this.groundY + 3,
+        isGrounded ? 42 : 28,
+        isGrounded ? 10 : 7,
+        0x080a12,
+        isGrounded ? 0.44 : 0.2,
+      )
+      .setDepth(1.5);
+
+    if (cfg.hp > 1) {
+      enemy.__hpBg = this.add
+        .rectangle(spawnX, spawnY - cfg.displaySize * 0.52, 38, 6, 0x0f172a, 0.9)
+        .setDepth(5);
+      enemy.__hpFill = this.add
+        .rectangle(spawnX - 18, spawnY - cfg.displaySize * 0.52, 36, 4, 0xf87171, 1)
+        .setOrigin(0, 0.5)
+        .setDepth(5.1);
+    }
+
+    if (this.anims.exists(cfg.animKey)) {
+      enemy.play(cfg.animKey);
     }
   }
 
+  private scheduleProp() {
+    const delay = PhaserMath.Between(1400, 2900);
+    this.propTimer = this.time.delayedCall(delay, () => {
+      if (this.isGameOver) return;
+      if (!this.isPaused) this.spawnProp();
+      this.scheduleProp();
+    });
+  }
+
+  private spawnProp() {
+    const stage = STAGES[this.currentStageIndex];
+    const key = stage.props[PhaserMath.Between(0, stage.props.length - 1)];
+    const displaySz = 80;
+    const scale = displaySz / 64;
+    const spawnX = this.scale.width + displaySz;
+    const spawnY = this.groundY + 2 - 30 * scale;
+
+    const prop = this.add
+      .image(spawnX, spawnY, key)
+      .setDisplaySize(displaySz, displaySz)
+      .setTint(stage.tintColor)
+      .setDepth(1.2) as PropSprite;
+
+    prop.__shadow = this.add
+      .ellipse(spawnX, this.groundY + 3, 44, 10, 0x080a12, 0.34)
+      .setDepth(1.1);
+
+    this.propsGroup.add(prop);
+  }
+
+  private scheduleDrop() {
+    const delay = PhaserMath.Between(DROP_INTERVAL_MIN, DROP_INTERVAL_MAX);
+    this.dropTimer = this.time.delayedCall(delay, () => {
+      if (this.isGameOver) return;
+      if (!this.isPaused) {
+        const tiers = [this.groundY - 46, this.groundY - 135, this.groundY - 210];
+        const y = tiers[PhaserMath.Between(0, tiers.length - 1)];
+        this.spawnDropAt(this.scale.width + 48, y);
+      }
+      this.scheduleDrop();
+    });
+  }
+
+  private spawnDropAt(x: number, y: number, forcedKind?: DropKind) {
+    const kind = forcedKind ?? this.pickWeightedDrop();
+    const texMap: Record<DropKind, string> = {
+      heart: "drop_heart_elixir",
+      aegis: "drop_aegis_shield",
+      star: "drop_star_blessing",
+      mana: "drop_mana_crystal",
+      wind: "drop_wind_feather",
+      chrono: "drop_chrono_hourglass",
+      coin: "drop_gold_coin",
+    };
+
+    const drop = this.dropsGroup.create(x, y, texMap[kind]) as DropSprite;
+    drop.setDisplaySize(44, 44);
+    drop.setDepth(2.8);
+    if (drop.body) {
+      const body = drop.body as Physics.Arcade.Body;
+      body.allowGravity = false;
+      const u = 34 / drop.scaleX;
+      body.setSize(u, u);
+      body.setOffset((32 - u) / 2, (32 - u) / 2);
+    }
+    drop.__kind = kind;
+    drop.__baseY = y;
+    drop.__phase = window.Math.random() * 6.28;
+    drop.__shadow = this.add
+      .ellipse(x, this.groundY + 3, 22, 6, 0x080a12, 0.25)
+      .setDepth(1.5);
+  }
+
+  private pickWeightedDrop(): DropKind {
+    const heartWeight = this.lives < 3 ? 11 : this.lives < MAX_LIVES ? 6 : 2;
+    const pool: { kind: DropKind; weight: number }[] = [
+      { kind: "coin", weight: 28 },
+      { kind: "mana", weight: 18 },
+      { kind: "aegis", weight: this.aegisActive ? 5 : 16 },
+      { kind: "wind", weight: 13 },
+      { kind: "chrono", weight: 11 },
+      { kind: "star", weight: 9 },
+      { kind: "heart", weight: heartWeight },
+    ];
+    const total = pool.reduce((acc, p) => acc + p.weight, 0);
+    let r = window.Math.random() * total;
+    for (const p of pool) {
+      r -= p.weight;
+      if (r <= 0) return p.kind;
+    }
+    return "coin";
+  }
+
+  private collectDrop(drop: DropSprite) {
+    if (!drop.active) return;
+    const kind = drop.__kind ?? "coin";
+    const x = drop.x;
+    const y = drop.y - 10;
+    drop.__shadow?.destroy();
+    drop.destroy();
+
+    playSynthSfx("pickup");
+
+    switch (kind) {
+      case "heart":
+        if (this.lives < MAX_LIVES) {
+          this.lives += 1;
+          this.refreshHeartsHud();
+          this.showFloatingToast(x, y, t("drop.heart"), "#f87171");
+        } else {
+          this.score += 100;
+          this.showFloatingToast(x, y, "+100", "#f87171");
+        }
+        break;
+      case "aegis":
+        this.aegisActive = true;
+        this.showFloatingToast(x, y, t("drop.aegis"), "#38bdf8");
+        break;
+      case "star":
+        this.starUntil = this.elapsedMs + 6000;
+        this.showFloatingToast(x, y, t("drop.star"), "#facc15");
+        break;
+      case "mana":
+        this.waveCooldownEnd = 0;
+        this.novaCharge = window.Math.min(100, this.novaCharge + 40);
+        this.showFloatingToast(x, y, t("drop.mana"), "#c084fc");
+        break;
+      case "wind":
+        this.windUntil = this.elapsedMs + 8000;
+        this.showFloatingToast(x, y, t("drop.wind"), "#4ade80");
+        break;
+      case "chrono":
+        this.chronoUntil = this.elapsedMs + 6000;
+        this.showFloatingToast(x, y, t("drop.chrono"), "#67e8f9");
+        break;
+      case "coin": {
+        const bonus = this.windUntil > this.elapsedMs ? 150 : 75;
+        this.score += bonus;
+        this.showFloatingToast(x, y, `+${bonus}`, "#fbbf24");
+        break;
+      }
+    }
+  }
+
+  // ── Combat & Damage ──────────────────────────────────────────────────────────
+
   private tryJump() {
-    if (this.isGameOver) return;
-    if (this.isCrouching) return; // can't jump while crouching
+    if (this.isGameOver || this.isPaused) return;
+    const maxJumps = this.windUntil > this.elapsedMs ? 3 : 2;
 
     if (this.isOnGround && this.jumpCount === 0) {
-      // First jump
       this.player.setVelocityY(JUMP_VELOCITY);
       this.jumpCount = 1;
       this.playSfx("sfx_jump");
-      this.player.play("jump");
-      this.player.chain("fall");
-    } else if (!this.isOnGround && this.jumpCount === 1) {
-      // Double jump
+      this.player.play(`${this.hero.id}_jump_start`);
+    } else if (!this.isOnGround && this.jumpCount < maxJumps) {
       this.player.setVelocityY(JUMP2_VELOCITY);
-      this.jumpCount = 2;
+      this.jumpCount += 1;
       this.playSfx("sfx_double_jump");
-      this.player.play("jump");
-      this.player.chain("fall");
+      this.player.play(`${this.hero.id}_jump_start`);
     }
   }
 
-  // private crouchDown() {
-  //   if (this.isGameOver) return;
-  //   if (this.isCrouching) return;
-  //   this.isCrouching = true;
+  private trySlash() {
+    if (this.isGameOver || this.isPaused) return;
+    if (this.elapsedMs < this.slashCooldownEnd) return;
 
-  //   // NEVER use setScale on a physics sprite in Phaser 4 — it scales the
-  //   // body dimensions too, shrinking the body to 13px instead of 26px.
-  //   // Only resize the physics body and use setOffset to keep feet at groundY.
-  //   // With center origin: body bottom = sprite.y + bodyH/2.
-  //   // After setSize to PLAYER_H_CROUCH (26), bottom rises by (52-26)/2 = 13px.
-  //   // setOffset(0, 13) shifts body down 13px, restoring bottom to groundY.
-  //   const diff = (PLAYER_H - PLAYER_H_CROUCH) / 2; // = 13
-  //   this.player.body.setSize(PLAYER_W, PLAYER_H_CROUCH);
-  //   this.player.body.setOffset(0, diff);
-  // }
+    this.slashCooldownEnd = this.elapsedMs + SLASH_COOLDOWN_MS;
+    this.actionLockUntil = this.elapsedMs + 220;
+    this.player.play(`${this.hero.id}_slash`, true);
+    playSynthSfx("slash");
 
-  private standUp() {
-    if (!this.isCrouching) return;
-    this.isCrouching = false;
+    const slashVfx = this.add
+      .sprite(this.player.x + 56, this.player.y, "vfx_slash_arc", 0)
+      .setDisplaySize(124, 124)
+      .setTint(this.hero.slashTint)
+      .setDepth(4);
+    slashVfx.play("vfx_slash_arc");
+    slashVfx.once("animationcomplete", () => slashVfx.destroy());
 
-    this.player.body.setSize(PLAYER_W, PLAYER_H);
-    this.player.body.setOffset(0, 0);
+    // Melee hit box ahead of hero
+    const minX = this.player.x + 6;
+    const maxX = this.player.x + 124;
+    const minY = this.player.y - 54;
+    const maxY = this.player.y + 46;
+
+    const snapshot = [...this.threats.getChildren()] as ThreatSprite[];
+    let hitObstacle = false;
+    for (const threat of snapshot) {
+      if (!threat.active) continue;
+      if (
+        threat.x >= minX - threat.displayWidth * 0.3 &&
+        threat.x <= maxX + threat.displayWidth * 0.3 &&
+        threat.y >= minY - threat.displayHeight * 0.3 &&
+        threat.y <= maxY + threat.displayHeight * 0.3
+      ) {
+        if (threat.__isObstacle) {
+          hitObstacle = true;
+        } else {
+          this.damageEnemy(threat, 1);
+        }
+      }
+    }
+    if (hitObstacle) playSynthSfx("hit");
+  }
+
+  private tryWave() {
+    if (this.isGameOver || this.isPaused) return;
+    if (this.elapsedMs < this.waveCooldownEnd) return;
+
+    this.waveCooldownEnd = this.elapsedMs + WAVE_COOLDOWN_MS;
+    this.actionLockUntil = this.elapsedMs + 220;
+    this.player.play(`${this.hero.id}_cast`, true);
+    playSynthSfx("wave");
+
+    const wave = this.wavesGroup.create(
+      this.player.x + 52,
+      this.player.y,
+      "vfx_crescent_wave",
+      0,
+    ) as WaveSprite;
+    wave.setDisplaySize(96, 96);
+    wave.setTint(this.hero.waveTint);
+    wave.setDepth(4);
+    if (wave.body) {
+      const body = wave.body as Physics.Arcade.Body;
+      body.allowGravity = false;
+      const uw = 54 / wave.scaleX;
+      const uh = 68 / wave.scaleY;
+      body.setSize(uw, uh);
+      body.setOffset((96 - uw) / 2, (96 - uh) / 2);
+      body.setVelocityX(WAVE_PROJECTILE_SPEED);
+    }
+    wave.__hitSet = new Set<ThreatSprite>();
+    wave.play("vfx_crescent_wave");
+  }
+
+  private tryNova() {
+    if (this.isGameOver || this.isPaused) return;
+    if (this.novaCharge < 100) return;
+
+    this.novaCharge = 0;
+    this.actionLockUntil = this.elapsedMs + 280;
+    this.invulnUntil = window.Math.max(this.invulnUntil, this.elapsedMs + 1500);
+    this.player.play(`${this.hero.id}_cast`, true);
+    playSynthSfx("nova");
+
+    this.cameras.main.flash(220, 255, 224, 110);
+    this.cameras.main.shake(180, 0.008);
+
+    const novaVfx = this.add
+      .sprite(this.player.x, this.player.y, "vfx_nova_aura", 0)
+      .setDisplaySize(160, 160)
+      .setDepth(4.5);
+    novaVfx.play("vfx_nova_aura");
+    this.tweens.add({
+      targets: novaVfx,
+      displayWidth: 520,
+      displayHeight: 520,
+      alpha: 0,
+      duration: 480,
+      ease: "Cubic.easeOut",
+      onComplete: () => novaVfx.destroy(),
+    });
+
+    const snapshot = [...this.threats.getChildren()] as ThreatSprite[];
+    for (const threat of snapshot) {
+      if (threat.active && !threat.__isObstacle) {
+        this.damageEnemy(threat, 999);
+      }
+    }
+  }
+
+  private handleWaveHitThreat(wave: WaveSprite, threat: ThreatSprite) {
+    if (!wave.active || !threat.active) return;
+    if (threat.__isObstacle) return; // Crescent Wave pierces over obstacles cleanly!
+    wave.__hitSet ??= new Set<ThreatSprite>();
+    if (wave.__hitSet.has(threat)) return;
+    wave.__hitSet.add(threat);
+    this.damageEnemy(threat, 2);
+  }
+
+  private damageEnemy(enemy: ThreatSprite, dmg: number) {
+    if (!enemy.active || enemy.__isObstacle) return;
+    const hp = (enemy.__hp ?? 1) - dmg;
+    enemy.__hp = hp;
+
+    if (hp <= 0) {
+      const basePts = enemy.__scoreValue ?? 25;
+      const pts =
+        this.windUntil > this.elapsedMs ? basePts * 2 : basePts;
+      this.score += pts;
+      this.novaCharge = window.Math.min(100, this.novaCharge + 12);
+      this.showFloatingToast(enemy.x, enemy.y - 16, `+${pts}`, "#fbbf24");
+      playSynthSfx("kill");
+
+      // 22% chance to drop loot on kill
+      if (window.Math.random() < 0.22) {
+        this.spawnDropAt(enemy.x, PhaserMath.Clamp(enemy.y, 260, this.groundY - 46));
+      }
+
+      const burst = this.add
+        .circle(enemy.x, enemy.y, 20, 0xfde047, 0.8)
+        .setDepth(4);
+      this.tweens.add({
+        targets: burst,
+        scale: 2.2,
+        alpha: 0,
+        duration: 240,
+        onComplete: () => burst.destroy(),
+      });
+
+      this.destroyThreatExtras(enemy);
+      enemy.destroy();
+    } else {
+      playSynthSfx("hit");
+      enemy.setTint(0xff6b6b);
+      enemy.setAlpha(0.55);
+      this.time.delayedCall(95, () => {
+        if (enemy.active) {
+          enemy.setAlpha(1);
+          enemy.clearTint();
+          enemy.setTint(STAGES[this.currentStageIndex].tintColor);
+        }
+      });
+      if (enemy.__hpFill && enemy.__maxHp) {
+        enemy.__hpFill.width = 36 * PhaserMath.Clamp(hp / enemy.__maxHp, 0, 1);
+      }
+    }
+  }
+
+  private handleThreatOverlap(threat: ThreatSprite) {
+    if (this.isGameOver || !threat.active) return;
+
+    // 1. Timed Star Blessing smashes enemies on contact & ignores obstacles
+    if (this.starUntil > this.elapsedMs) {
+      if (!threat.__isObstacle) {
+        this.damageEnemy(threat, 999);
+      }
+      return;
+    }
+
+    // 2. Post-hit or post-Nova i-frames
+    if (this.invulnUntil > this.elapsedMs) return;
+
+    // 3. Aegis 1-hit barrier absorbs damage
+    if (this.aegisActive) {
+      this.aegisActive = false;
+      this.invulnUntil = this.elapsedMs + 1200;
+      playSynthSfx("shieldBreak");
+      this.showFloatingToast(
+        this.player.x,
+        this.player.y - 36,
+        t("drop.shieldBlock"),
+        "#38bdf8",
+      );
+      if (!threat.__isObstacle) {
+        this.destroyThreatExtras(threat);
+        threat.destroy();
+      }
+      return;
+    }
+
+    // 4. Take damage — deduct 1 life
+    this.lives = window.Math.max(0, this.lives - 1);
+    this.refreshHeartsHud();
+    this.cameras.main.flash(140, 220, 40, 40);
+    this.cameras.main.shake(150, 0.008);
+
+    if (!threat.__isObstacle) {
+      this.destroyThreatExtras(threat);
+      threat.destroy();
+    }
+
+    if (this.lives <= 0) {
+      this.triggerGameOver();
+    } else {
+      playSynthSfx("hurt");
+      this.invulnUntil = this.elapsedMs + 1800;
+      this.hurtLockUntil = this.elapsedMs + 280;
+      this.player.play(`${this.hero.id}_hurt`, true);
+    }
+  }
+
+  private destroyThreatExtras(threat: ThreatSprite) {
+    threat.__shadow?.destroy();
+    threat.__hpBg?.destroy();
+    threat.__hpFill?.destroy();
+  }
+
+  // ── Pause & Input ────────────────────────────────────────────────────────────
+
+  private togglePause() {
+    if (this.isGameOver) return;
+    this.isPaused = !this.isPaused;
+
+    if (this.isPaused) {
+      this.physics.world.pause();
+      this.player.anims.pause();
+      const cx = this.scale.width / 2;
+      const cy = this.scale.height / 2;
+      const bg = this.add
+        .rectangle(cx, cy, this.scale.width, this.scale.height, 0x050814, 0.72)
+        .setDepth(20)
+        .setInteractive();
+      const title = this.add
+        .text(cx, cy - 60, t("game.paused"), {
+          fontSize: "40px",
+          color: "#ffffff",
+          fontFamily: "Black Ops One",
+        })
+        .setOrigin(0.5)
+        .setDepth(21);
+
+      const resumeBtn = this.add
+        .text(cx, cy + 10, t("hud.resume"), {
+          fontSize: "22px",
+          color: "#f26500",
+          fontFamily: "Black Ops One",
+        })
+        .setOrigin(0.5)
+        .setDepth(21)
+        .setInteractive({ useHandCursor: true });
+      resumeBtn.on("pointerup", () => this.togglePause());
+
+      const menuBtn = this.add
+        .text(cx, cy + 56, t("game.backToMenu"), {
+          fontSize: "18px",
+          color: "#cbd5e1",
+          fontFamily: "Black Ops One",
+        })
+        .setOrigin(0.5)
+        .setDepth(21)
+        .setInteractive({ useHandCursor: true });
+      menuBtn.on("pointerup", () => this.scene.start("Menu"));
+
+      const hint = this.add
+        .text(cx, cy + 110, t("hud.pauseHint"), {
+          fontSize: "12px",
+          color: "#94a3b8",
+          fontFamily: "Black Ops One",
+        })
+        .setOrigin(0.5)
+        .setDepth(21);
+
+      this.pauseOverlayGroup = [bg, title, resumeBtn, menuBtn, hint];
+    } else {
+      this.physics.world.resume();
+      this.player.anims.resume();
+      this.pauseOverlayGroup.forEach((o) => o.destroy());
+      this.pauseOverlayGroup = [];
+    }
   }
 
   private setupInput() {
     const onKeyDown = (e: KeyboardEvent) => {
       switch (e.key) {
+        case "p":
+        case "P":
+        case "Escape":
+          this.togglePause();
+          break;
         case " ":
         case "ArrowUp":
         case "w":
         case "W":
           this.tryJump();
           break;
-
-        case "ArrowDown":
-        case "s":
-        case "S":
-          // this.crouchDown();
+        case "j":
+        case "J":
+        case "z":
+        case "Z":
+        case "f":
+        case "F":
+          this.trySlash();
+          break;
+        case "k":
+        case "K":
+        case "x":
+        case "X":
+          this.tryWave();
+          break;
+        case "l":
+        case "L":
+        case "c":
+        case "C":
+          this.tryNova();
           break;
       }
     };
 
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
-        // Only stand up if on ground; if in air, standUp runs on landing
-        if (this.isOnGround) this.standUp();
-        // else this.isCrouching = false;
-      }
-    };
-
     this.input.keyboard!.on("keydown", onKeyDown);
-    this.input.keyboard!.on("keyup", onKeyUp);
 
-    // Touch: tap upper half = jump, tap lower half = crouch
-    this.input.on("pointerdown", (_ptr: Input.Pointer) => {
-      this.tryJump();
-      // if (ptr.y < this.scale.height / 2) this.tryJump();
-      // else this.crouchDown();
-    });
-    this.input.on("pointerup", () => {
-      if (this.isOnGround) this.standUp();
-      // else this.isCrouching = false;
-    });
+    this.input.on(
+      "pointerdown",
+      (ptr: Input.Pointer, currentlyOver: GameObjects.GameObject[]) => {
+        if (this.isPaused || this.isGameOver) return;
+        // Never jump when clicking HUD skill buttons or pause button
+        if (currentlyOver.length > 0) return;
+        if (ptr.rightButtonDown()) {
+          this.trySlash();
+        } else {
+          this.tryJump();
+        }
+      },
+    );
 
     this.events.once("shutdown", () => {
-      this.input.keyboard!.removeAllListeners();
+      this.input.keyboard!.off("keydown", onKeyDown);
       this.input.removeAllListeners();
-      if (this.obstacleTimer) this.obstacleTimer.remove();
+      this.threatTimer?.remove();
+      this.propTimer?.remove();
+      this.dropTimer?.remove();
     });
   }
 
@@ -599,21 +1496,40 @@ export default class GameScene extends BaseScene {
     if (this.isGameOver) return;
     this.isGameOver = true;
 
-    const durationSeconds = window.Math.round(this.elapsedMs / 1000);
+    this.threatTimer?.remove();
+    this.propTimer?.remove();
+    this.dropTimer?.remove();
 
-    this.obstacles.getChildren().forEach((obj) => {
-      (obj as Physics.Arcade.Image).setActive(false);
+    this.player.setVelocity(0, 0);
+    this.player.setGravityY(0);
+    this.player.setAlpha(1);
+    this.aegisOverlay.setVisible(false);
+    this.starOverlay.setVisible(false);
+
+    this.threats.getChildren().forEach((obj) => {
+      (obj as ThreatSprite).anims?.pause();
     });
+
+    const durationSeconds = window.Math.round(this.elapsedMs / 1000);
+    const stageReached = `${t("hud.stagePrefix")} ${STAGES[this.currentStageIndex].index} · ${t(STAGES[this.currentStageIndex].nameKey)}`;
+
+    const finishToScene = () => {
+      if (this.gameOverTransitioned || !this.scene.isActive()) return;
+      this.gameOverTransitioned = true;
+      this.scene.start("GameOver", {
+        score: PhaserMath.FloorTo(this.score),
+        duration: durationSeconds,
+        hero: this.hero.id,
+        stage: stageReached,
+      });
+    };
 
     this.playSfx("sfx_death");
-    this.player.play("dead");
-    this.player.once("animationcomplete-dead", () => {
-      this.time.delayedCall(500, () => {
-        this.scene.start("GameOver", {
-          score: Math.FloorTo(this.score),
-          duration: durationSeconds,
-        });
-      });
+    this.player.play(`${this.hero.id}_dead`);
+    this.player.once("animationcomplete", () => {
+      this.time.delayedCall(380, finishToScene);
     });
+    // Fallback guard in case animationcomplete never fires
+    this.time.delayedCall(1100, finishToScene);
   }
 }
