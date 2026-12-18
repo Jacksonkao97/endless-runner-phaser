@@ -1,4 +1,15 @@
 export default {
+  // Preload / Splash
+  "preload.crest": "✦ ISEKAI CHRONICLES ✦",
+  "preload.subtitle": "3 HEROES  ·  4 REALMS  ·  ENDLESS QUEST",
+  "preload.msg1": "Opening the Isekai Portal...",
+  "preload.msg2": "Summoning the Three Heroes...",
+  "preload.msg3": "Forging Runic Blades...",
+  "preload.msg4": "Entering Emerald Kingdom...",
+  "preload.tip1": "TIP: Press [J] to slash foes or [K] for a piercing Crescent Wave",
+  "preload.tip2": "TIP: Slay monsters & grab Mana Crystals to charge [L] Overdrive Nova",
+  "preload.tip3": "TIP: Collect Aegis Shields & Star Blessings to survive deeper stages",
+
   // Menu
   "menu.title": "Endless Runner",
   "menu.play": "Play",
