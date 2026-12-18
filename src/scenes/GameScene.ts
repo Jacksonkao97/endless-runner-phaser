@@ -903,7 +903,8 @@ export default class GameScene extends BaseScene {
     const obsCfg = stage.obstacle;
     const scale = obsCfg.displaySize / 64;
     const spawnX = this.scale.width + obsCfg.displaySize;
-    const spawnY = this.groundY + obsCfg.groundOffsetY - 30 * scale;
+    const spawnY =
+      this.groundY + obsCfg.groundOffsetY - (obsCfg.baseTexY - 32) * scale;
 
     const obs = this.threats.create(
       spawnX,
@@ -921,7 +922,7 @@ export default class GameScene extends BaseScene {
       const uw = obsCfg.hitboxW / obs.scaleX;
       const uh = obsCfg.hitboxH / obs.scaleY;
       body.setSize(uw, uh);
-      body.setOffset((64 - uw) / 2, 62 - uh);
+      body.setOffset((64 - uw) / 2, obsCfg.baseTexY - uh);
     }
 
     obs.__isObstacle = true;
@@ -931,7 +932,7 @@ export default class GameScene extends BaseScene {
     obs.__shadow = this.add
       .ellipse(
         spawnX,
-        this.groundY + obsCfg.groundOffsetY,
+        this.groundY + obsCfg.groundOffsetY + 1,
         obsCfg.shadowW,
         obsCfg.shadowH,
         0x080a12,
@@ -1023,25 +1024,29 @@ export default class GameScene extends BaseScene {
     const displaySz = propCfg.displaySize;
     const scale = displaySz / 64;
     const spawnX = this.scale.width + displaySz;
-    const spawnY = this.groundY + propCfg.groundOffsetY - 30 * scale;
+    const spawnY =
+      this.groundY + propCfg.groundOffsetY - (propCfg.baseTexY - 32) * scale;
+    const propDepth = propCfg.depth ?? 0.85;
 
     const prop = this.add
       .image(spawnX, spawnY, propCfg.texture)
       .setDisplaySize(displaySz, displaySz)
       .setTint(stage.tintColor)
-      .setAlpha(0.95)
-      .setDepth(propCfg.depth ?? 1.15) as PropSprite;
+      .setAlpha(0.96)
+      .setDepth(propDepth) as PropSprite;
 
-    prop.__shadow = this.add
-      .ellipse(
-        spawnX,
-        this.groundY + propCfg.groundOffsetY,
-        propCfg.shadowW,
-        propCfg.shadowH,
-        0x080a12,
-        propCfg.shadowAlpha,
-      )
-      .setDepth(1.1);
+    if (propCfg.shadowAlpha > 0 && propCfg.shadowW > 0) {
+      prop.__shadow = this.add
+        .ellipse(
+          spawnX,
+          this.groundY + propCfg.groundOffsetY + 1,
+          propCfg.shadowW,
+          propCfg.shadowH,
+          0x080a12,
+          propCfg.shadowAlpha,
+        )
+        .setDepth(propDepth - 0.05);
+    }
 
     this.propsGroup.add(prop);
   }
